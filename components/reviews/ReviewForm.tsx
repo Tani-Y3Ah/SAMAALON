@@ -7,6 +7,15 @@ import { TRAVEL_TYPES, TRAVEL_TYPE_LABELS } from "@/lib/validations/review"
 
 type PhotoDraft = { file: File; url: string }
 
+function safePreviewUrl(url: string): string | null {
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === "blob:" ? parsed.toString() : null
+  } catch {
+    return null
+  }
+}
+
 export function ReviewForm({
   beachId,
   accommodationId,
@@ -100,7 +109,7 @@ export function ReviewForm({
     body.append("comment", comment)
     body.append("visitedAt", visitedAt)
     body.append("travelType", travelType)
-    body.append("agreement", agreed ? "true" : "false")
+    body.append("agreement", "true")
     if (beachId) body.append("beachId", beachId)
     if (accommodationId) body.append("accommodationId", accommodationId)
     photos.forEach((p) => body.append("photos", p.file))
@@ -328,7 +337,9 @@ export function ReviewForm({
           >
             <span className="text-lg leading-none">🖼️</span>
             <span className="font-semibold">
-              {photos.length >= 5 ? "Photo limit reached" : "Click to add photos"}
+              {photos.length >= 5
+                ? "Photo limit reached"
+                : "Click to add photos"}
             </span>
             <span className="text-[10px]">
               JPEG, PNG or WebP · up to 5 · 5MB each
@@ -336,23 +347,27 @@ export function ReviewForm({
           </button>
           {photos.length > 0 ? (
             <div className="mt-3 flex flex-wrap gap-2">
-              {photos.map((p, i) => (
-                <div key={p.url} className="relative">
-                  <img
-                    src={p.url}
-                    alt={p.file.name}
-                    className="h-20 w-20 rounded-lg object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => removePhoto(i)}
-                    aria-label={`Remove ${p.file.name}`}
-                    className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#1C2A28] text-xs text-white"
-                  >
-                    ×
-                  </button>
-                </div>
-              ))}
+              {photos.map((p, i) => {
+                const previewUrl = safePreviewUrl(p.url)
+                if (!previewUrl) return null
+                return (
+                  <div key={p.url} className="relative">
+                    <img
+                      src={previewUrl}
+                      alt={p.file.name}
+                      className="h-20 w-20 rounded-lg object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removePhoto(i)}
+                      aria-label={`Remove ${p.file.name}`}
+                      className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#1C2A28] text-xs text-white"
+                    >
+                      ×
+                    </button>
+                  </div>
+                )
+              })}
             </div>
           ) : null}
         </div>

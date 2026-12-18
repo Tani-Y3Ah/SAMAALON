@@ -25,8 +25,9 @@ export async function uploadReviewPhoto(file: File): Promise<string> {
 
   const timestamp = Math.floor(Date.now() / 1000).toString()
   const folder = "samaalon/reviews"
+  // Cloudinary accepts SHA-256 signatures by default.
   const signature = crypto
-    .createHash("sha1")
+    .createHash("sha256")
     .update(`folder=${folder}&timestamp=${timestamp}${apiSecret}`)
     .digest("hex")
 
