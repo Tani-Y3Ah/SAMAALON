@@ -1,21 +1,27 @@
 import Link from "next/link"
 import { prisma } from "@/lib/prisma"
+import { getFavoriteIds } from "@/lib/favorites"
 import { ParallaxHero } from "@/components/scrolling/ParallaxHero"
-import { SafeImage } from "@/components/ui/SafeImage"
+import { BeachCard } from "@/components/beaches/BeachCard"
+import { AccommodationCard } from "@/components/accommodations/AccommodationCard"
 
 export default async function HomePage() {
-  const [featuredBeaches, popularAccommodations, latestPosts] =
+  const [featuredBeaches, popularAccommodations, latestPosts, favoriteIds] =
     await Promise.all([
       prisma.beach.findMany({
         take: 6,
-        include: { images: { take: 1, orderBy: { sortOrder: "asc" } } },
+        include: {
+          images: { orderBy: { sortOrder: "asc" } },
+          reviews: { where: { status: "APPROVED" }, select: { rating: true } },
+        },
         orderBy: { createdAt: "desc" },
       }),
       prisma.accommodation.findMany({
         take: 6,
         include: {
           beach: true,
-          images: { take: 1, orderBy: { sortOrder: "asc" } },
+          images: { orderBy: { sortOrder: "asc" } },
+          reviews: { where: { status: "APPROVED" }, select: { rating: true } },
         },
         orderBy: { createdAt: "desc" },
       }),
@@ -24,6 +30,7 @@ export default async function HomePage() {
         take: 3,
         orderBy: { publishedAt: "desc" },
       }),
+      getFavoriteIds(),
     ])
 
   return (
@@ -55,53 +62,11 @@ export default async function HomePage() {
         ) : (
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
             {featuredBeaches.map((b) => (
-              <div
+              <BeachCard
                 key={b.id}
-                className="group relative flex flex-col overflow-hidden rounded-2xl border border-[#1C2A28]/10 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl"
-              >
-                {/* Image Showcase */}
-                <div className="relative h-64 w-full overflow-hidden bg-slate-100">
-                  <SafeImage
-                    src={
-                      b.images[0]?.url ||
-                      "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80"
-                    }
-                    alt={b.name}
-                    className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-                  />
-                  <div className="absolute top-4 right-4 rounded-full bg-white/90 px-3 py-1 text-[11px] font-bold text-[#1C2A28] shadow-sm backdrop-blur-md">
-                    {b.entranceFee
-                      ? `₱${b.entranceFee.toString()} Entry`
-                      : "Public"}
-                  </div>
-                  {b.avgRating && (
-                    <div className="absolute top-4 left-4 flex items-center gap-1 rounded-full bg-[#1C2A28]/80 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm backdrop-blur-md">
-                      ⭐ {b.avgRating.toString()}
-                    </div>
-                  )}
-                </div>
-
-                {/* Details */}
-                <div className="flex flex-1 flex-col p-6">
-                  <span className="text-[11px] font-semibold tracking-wider text-[#2D6A4F] uppercase">
-                    {b.location}
-                  </span>
-                  <h3 className="mt-1 font-serif text-xl font-bold text-[#1C2A28] transition-colors group-hover:text-[#2D6A4F]">
-                    <Link href={`/beaches/${b.slug}`}>
-                      <span className="absolute inset-0" />
-                      {b.name}
-                    </Link>
-                  </h3>
-                  <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#5A6B68]">
-                    {b.description}
-                  </p>
-
-                  <div className="mt-6 flex items-center justify-between border-t border-[#1C2A28]/10 pt-4 text-xs font-semibold text-[#1C2A28]">
-                    <span>View Details</span>
-                    <span className="text-[#2D6A4F]">Explore →</span>
-                  </div>
-                </div>
-              </div>
+                beach={b}
+                favorited={favoriteIds.beachIds.has(b.id)}
+              />
             ))}
           </div>
         )}
@@ -123,46 +88,12 @@ export default async function HomePage() {
 
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
             {popularAccommodations.map((a) => (
-              <div
+              <AccommodationCard
                 key={a.id}
-                className="group flex flex-col rounded-2xl border border-[#1C2A28]/10 bg-[#FAF8F5] p-6 transition-all hover:bg-white hover:shadow-lg"
-              >
-                <div className="mb-4 h-48 overflow-hidden rounded-xl bg-slate-200">
-                  <SafeImage
-                    src={
-                      a.images[0]?.url ||
-                      "https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=800&q=80"
-                    }
-                    alt={a.name}
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                </div>
-                <span className="text-[11px] font-semibold tracking-wider text-[#5A6B68] uppercase">
-                  {a.beach.name}
-                </span>
-                <h3 className="mt-1 font-serif text-lg font-bold text-[#1C2A28]">
-                  <Link
-                    href={`/accommodations/${a.slug}`}
-                    className="hover:text-[#2D6A4F]"
-                  >
-                    {a.name}
-                  </Link>
-                </h3>
-                <p className="mt-2 line-clamp-2 text-xs text-[#5A6B68]">
-                  {a.description}
-                </p>
-                <div className="mt-4 flex items-center justify-between border-t border-[#1C2A28]/10 pt-4 text-xs font-bold">
-                  <span className="text-[#2D6A4F]">
-                    {a.priceRange || "Contact resort"}
-                  </span>
-                  <Link
-                    href={`/accommodations/${a.slug}`}
-                    className="text-[#1C2A28] hover:underline"
-                  >
-                    View Rooms →
-                  </Link>
-                </div>
-              </div>
+                accommodation={a}
+                beachName={a.beach.name}
+                favorited={favoriteIds.accommodationIds.has(a.id)}
+              />
             ))}
           </div>
         </div>

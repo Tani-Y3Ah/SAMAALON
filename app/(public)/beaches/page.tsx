@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { getFavoriteIds } from "@/lib/favorites"
 import { searchParamsSchema } from "@/lib/validations/search"
 import { BeachCard } from "@/components/beaches/BeachCard"
 import { BeachFilters } from "@/components/beaches/BeachFilters"
@@ -24,11 +25,17 @@ export default async function BeachesPage({
     where.location = { contains: location, mode: "insensitive" }
   }
 
-  const beaches = await prisma.beach.findMany({
-    where: where as never,
-    include: { images: { take: 1, orderBy: { sortOrder: "asc" } } },
-    orderBy: { createdAt: "desc" },
-  })
+  const [beaches, favoriteIds] = await Promise.all([
+    prisma.beach.findMany({
+      where: where as never,
+      include: {
+        images: { orderBy: { sortOrder: "asc" } },
+        reviews: { where: { status: "APPROVED" }, select: { rating: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+    getFavoriteIds(),
+  ])
 
   return (
     <div className="flex min-h-screen flex-col bg-[#FAF8F5]">
@@ -66,7 +73,11 @@ export default async function BeachesPage({
         ) : (
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
             {beaches.map((b) => (
-              <BeachCard key={b.id} beach={b as never} />
+              <BeachCard
+                key={b.id}
+                beach={b}
+                favorited={favoriteIds.beachIds.has(b.id)}
+              />
             ))}
           </div>
         )}
