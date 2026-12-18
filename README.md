@@ -67,20 +67,20 @@ The app runs at <http://localhost:3000>. Stop services with `make stop`.
 
 Copy [`.env.example`](./.env.example) to `.env` (local) and fill in what you need:
 
-| Variable                                                               | Purpose                                                                  |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `DATABASE_URL`                                                         | PostgreSQL connection string (local Docker or hosted)                    |
-| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT`   | Local Docker Postgres settings                                           |
-| `APP_PORT`                                                             | Host port for the Docker app service (default `3000`)                    |
-| `AUTH_SECRET`                                                          | Auth.js session secret (e.g. `openssl rand -base64 32`)                  |
-| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`                                 | Google OAuth client credentials                                          |
-| `ADMIN_EMAIL`                                                          | The one email that receives the `ADMIN` role on sign-in                  |
-| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Optional: upload photos to Cloudinary instead of local disk              |
-| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`                                      | Optional: Google Maps embed (otherwise `googleMapsUrl` strings are used) |
+| Variable                                                               | Purpose                                                                                                              |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                         | PostgreSQL connection string (local Docker or hosted)                                                                |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT`   | Local Docker Postgres settings                                                                                       |
+| `APP_PORT`                                                             | Host port for the Docker app service (default `3000`)                                                                |
+| `AUTH_SECRET`                                                          | Auth.js session secret (e.g. `openssl rand -base64 32`)                                                              |
+| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`                                 | Google OAuth client credentials                                                                                      |
+| `ADMIN_EMAIL`                                                          | The one email that receives the `ADMIN` role on sign-in                                                              |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Optional: review photos go to Cloudinary instead of local disk; admin image uploads always save to `public/uploads/` |
+| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`                                      | Optional: Google Maps embed (otherwise `googleMapsUrl` strings are used)                                             |
 
 ### Photo uploads
 
-Admin image uploads and review photos accept JPEG/PNG/WebP up to **5 MB per file**; Server Actions allow up to **50 MB** per request so multi-file uploads fit in one action. When Cloudinary env vars are set, review photos go to Cloudinary. Otherwise they fall back to `public/uploads/`, which is fine locally but **not persistent on serverless hosting** — set Cloudinary for production.
+Admin image uploads and review photos accept JPEG/PNG/WebP up to **5 MB per file**; Server Actions allow up to **50 MB** per request so multi-file uploads fit in one action. When Cloudinary env vars are set, review photos go to Cloudinary; otherwise they fall back to `public/uploads/`, which is fine locally but **not persistent on serverless hosting** — set Cloudinary for production review photos. Admin image uploads always write to `public/uploads/` (local disk only); on serverless hosting use remote image URLs or mount persistent storage instead of relying on uploaded admin files.
 
 ## Database
 

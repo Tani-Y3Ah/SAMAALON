@@ -20,6 +20,11 @@ export async function DELETE(
     return NextResponse.json({ error: "Forbidden" }, { status: 403 })
 
   await prisma.$transaction(async (tx) => {
+    if (review.beachId) {
+      await tx.$queryRaw`SELECT id FROM "Beach" WHERE id = ${review.beachId} FOR UPDATE`
+    } else if (review.accommodationId) {
+      await tx.$queryRaw`SELECT id FROM "Accommodation" WHERE id = ${review.accommodationId} FOR UPDATE`
+    }
     await tx.review.delete({ where: { id } })
     if (review.beachId) {
       const agg = await tx.review.aggregate({

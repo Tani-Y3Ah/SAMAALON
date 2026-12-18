@@ -24,6 +24,7 @@ type Props = {
   accommodation: AccommodationData
   beaches: BeachOption[]
   initialImages: ImageData[]
+  photoSnapshot: string
   updateAccommodation: (formData: FormData) => Promise<void>
 }
 
@@ -73,6 +74,7 @@ export function EditAccommodationForm({
   accommodation,
   beaches,
   initialImages,
+  photoSnapshot,
   updateAccommodation,
 }: Props) {
   const [images, setImages] = useState<ImageData[]>(initialImages)
@@ -83,17 +85,6 @@ export function EditAccommodationForm({
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean)
-    .filter((rawUrl) => {
-      try {
-        const parsed = new URL(rawUrl)
-        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-          return false
-        }
-        return validateRemoteImageUrl(parsed.toString()).ok
-      } catch {
-        return false
-      }
-    })
 
   return (
     <form
@@ -101,6 +92,7 @@ export function EditAccommodationForm({
       className="mt-4 grid gap-2 rounded-lg border p-4"
     >
       <input type="hidden" name="id" value={accommodation.id} />
+      <input type="hidden" name="photoSnapshot" value={photoSnapshot} />
 
       <div className="grid gap-2 sm:grid-cols-3">
         <input

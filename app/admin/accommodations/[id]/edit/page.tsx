@@ -6,6 +6,14 @@ import { withUploadedFiles } from "@/lib/upload"
 import { validateRemoteImageUrl } from "@/lib/imageUrl"
 import { EditAccommodationForm } from "./EditAccommodationForm"
 
+function photoSnapshot(images: { id: string; url: string }[]) {
+  return JSON.stringify(
+    images
+      .map(({ id, url }) => [id, url])
+      .sort(([a], [b]) => a.localeCompare(b))
+  )
+}
+
 async function updateAccommodation(formData: FormData) {
   "use server"
   const id = String(formData.get("id") ?? "")
@@ -15,11 +23,26 @@ async function updateAccommodation(formData: FormData) {
   })
   if (!existing) throw new Error("Accommodation not found")
 
-  const keptIds = formData.getAll("keptImageIds") as string[]
-  const existingFiltered = (
-    existing.images as unknown as { id: string; url: string }[]
-  ).filter((img) => keptIds.includes(img.id))
-  const existingUrls = existingFiltered.map((i) => i.url)
+  const snapshot = photoSnapshot(existing.images)
+  const submittedSnapshot = formData.get("photoSnapshot")
+  const keptIds = formData.getAll("keptImageIds")
+  const keptIdSet = new Set(keptIds)
+  if (
+    submittedSnapshot !== snapshot ||
+    keptIds.some(
+      (kept) =>
+        typeof kept !== "string" ||
+        !existing.images.some((img) => img.id === kept)
+    )
+  ) {
+    throw new Error(
+      "Accommodation photos have changed. Reload the form and try again."
+    )
+  }
+  const retained = existing.images.filter((img) => keptIdSet.has(img.id))
+  const removedIds = existing.images
+    .filter((img) => !keptIdSet.has(img.id))
+    .map((img) => img.id)
 
   const newUrlStr = String(formData.get("newRemoteUrls") ?? "").trim()
   const rawRemoteUrls = newUrlStr
@@ -63,25 +86,54 @@ async function updateAccommodation(formData: FormData) {
     await withUploadedFiles(
       formData.getAll("newUploadedFiles"),
       async (newLocalPaths) => {
-        const allUrls = [...existingUrls, ...newRemoteUrls, ...newLocalPaths]
-        await prisma.accommodation.update({
-          where: { id },
-          data: {
-            name: raw.name,
-            slug: raw.slug,
-            beachId: raw.beachId,
-            facebookUrl: raw.facebookUrl,
-            description: raw.description || raw.name,
-            priceRange: raw.priceRange,
-            contactInfo: raw.contactInfo,
-            checkInTime: raw.checkInTime,
-            checkOutTime: raw.checkOutTime,
-            maxGuests: raw.maxGuests ? Number(raw.maxGuests) : (null as never),
-            images: {
-              deleteMany: {},
-              create: allUrls.map((url, i) => ({ url, sortOrder: i })),
-            },
-          } as never,
+        const added = [...newRemoteUrls, ...newLocalPaths]
+        await prisma.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT id FROM "Accommodation" WHERE id = ${id} FOR UPDATE`
+          const current = await tx.accommodation.findUnique({
+            where: { id },
+            include: { images: true },
+          })
+          if (!current) throw new Error("Accommodation not found")
+          if (photoSnapshot(current.images) !== snapshot) {
+            throw new Error(
+              "Accommodation photos have changed. Reload the form and try again."
+            )
+          }
+          const firstSortOrder =
+            retained.reduce(
+              (max, image) => Math.max(max, image.sortOrder),
+              -1
+            ) + 1
+          await tx.accommodation.update({
+            where: { id },
+            data: {
+              name: raw.name,
+              slug: raw.slug,
+              beachId: raw.beachId,
+              facebookUrl: raw.facebookUrl,
+              description: raw.description || raw.name,
+              priceRange: raw.priceRange,
+              contactInfo: raw.contactInfo,
+              checkInTime: raw.checkInTime,
+              checkOutTime: raw.checkOutTime,
+              maxGuests: raw.maxGuests
+                ? Number(raw.maxGuests)
+                : (null as never),
+              images: {
+                ...(removedIds.length > 0
+                  ? { deleteMany: { id: { in: removedIds } } }
+                  : {}),
+                ...(added.length > 0
+                  ? {
+                      create: added.map((url, i) => ({
+                        url,
+                        sortOrder: firstSortOrder + i,
+                      })),
+                    }
+                  : {}),
+              },
+            } as never,
+          })
         })
       }
     )
@@ -149,6 +201,7 @@ export default async function EditAccommodationPage({
         accommodation={accommodationData}
         beaches={beachOptions}
         initialImages={initialImages}
+        photoSnapshot={photoSnapshot(acc.images)}
         updateAccommodation={updateAccommodation}
       />
     </div>

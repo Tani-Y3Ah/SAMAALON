@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   if (accommodationId) where.accommodationId = accommodationId
   const reviews = await prisma.review.findMany({
     where: where as never,
-    include: { user: true },
+    include: { user: { select: { name: true, image: true } } },
     orderBy: { createdAt: "desc" },
     take: 20,
   })
@@ -108,6 +108,12 @@ export async function POST(req: NextRequest) {
 
   const review = await prisma
     .$transaction(async (tx) => {
+      // Lock the target so concurrent approvals cannot overwrite each other's aggregate counts.
+      if (beachId) {
+        await tx.$queryRaw`SELECT id FROM "Beach" WHERE id = ${beachId} FOR UPDATE`
+      } else if (accommodationId) {
+        await tx.$queryRaw`SELECT id FROM "Accommodation" WHERE id = ${accommodationId} FOR UPDATE`
+      }
       const r = await tx.review.create({
         data: {
           rating,

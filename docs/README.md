@@ -30,7 +30,7 @@ The app is implemented beyond the planning baseline:
 - Public beaches, accommodations, blog, favorites, profile, and dedicated review pages with 1–5 ratings, visited month/year, travel type, title, text, up to 5 photos, immediate approval, and review cards shared between public pages and the profile.
 - Photo mosaics + shared fullscreen lightbox (`components/ui/Lightbox.tsx`) for detail galleries and room-type cards; multi-photo carousels on listing cards.
 - Admin multi-image support (remote URLs + multi-file uploads) for accommodations and room types; 5 MB per file, 50 MB Server Action body limit.
-- Photo uploads fall back to `public/uploads/` when Cloudinary env vars are unset (local only; configure Cloudinary for production durability).
+- Review photos go to Cloudinary when its env vars are set; otherwise they fall back to `public/uploads/`. Admin image uploads always write to `public/uploads/` (local filesystem only; use remote URLs or persistent storage in production, and configure Cloudinary for review-photo durability on serverless hosts).
 - Manual-only, idempotent baseline seed (`npm run db:seed`); never auto-run and never touches real user-generated data (see root [AGENTS.md](../AGENTS.md)).
 
 ## Conventions

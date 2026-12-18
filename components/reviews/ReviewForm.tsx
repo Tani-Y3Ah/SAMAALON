@@ -129,7 +129,9 @@ export function ReviewForm({
         setTitle("")
         setComment("")
         setAgreed(false)
-        photos.forEach((p) => URL.revokeObjectURL(p.url))
+        const latestPhotos = photosRef.current
+        photosRef.current = []
+        latestPhotos.forEach((p) => URL.revokeObjectURL(p.url))
         setPhotos([])
         setMsg({ text: "✅ Your review is live!", ok: true })
         if (redirectTo) {
