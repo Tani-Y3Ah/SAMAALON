@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 import { ChevronLeft, ChevronRight, X } from "lucide-react"
 import { SafeImage } from "@/components/ui/SafeImage"
 
@@ -19,30 +19,45 @@ export function Lightbox({
 }) {
   const count = images.length
 
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
+
   useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose()
-      if (e.key === "ArrowLeft") onIndexChange((index - 1 + count) % count)
-      if (e.key === "ArrowRight") onIndexChange((index + 1) % count)
-    }
-    window.addEventListener("keydown", onKey)
+    const dialog = dialogRef.current
+    if (!dialog) return
+    const opener = document.activeElement
+    dialog.showModal()
+    closeRef.current?.focus()
     const prevOverflow = document.body.style.overflow
     document.body.style.overflow = "hidden"
     return () => {
-      window.removeEventListener("keydown", onKey)
+      dialog.close()
       document.body.style.overflow = prevOverflow
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
     }
-  }, [index, count, onIndexChange, onClose])
+  }, [])
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialogRef}
       aria-label={`${alt} photo gallery`}
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
+      }}
+      onKeyDown={(event) => {
+        if (count <= 1) return
+        if (event.key === "ArrowLeft")
+          onIndexChange((index - 1 + count) % count)
+        if (event.key === "ArrowRight") onIndexChange((index + 1) % count)
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+      className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none items-center justify-center bg-black/90 p-4 open:flex"
     >
       <button
+        ref={closeRef}
         type="button"
         onClick={onClose}
         aria-label="Close gallery"
@@ -93,6 +108,6 @@ export function Lightbox({
       <span className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white">
         {index + 1} / {count}
       </span>
-    </div>
+    </dialog>
   )
 }

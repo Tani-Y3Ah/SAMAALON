@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma"
 import { createReviewSchema } from "@/lib/validations/review"
 import { rateLimit } from "@/lib/rate-limit"
 import { uploadReviewPhoto } from "@/lib/cloudinary"
+import { cleanUpUploads } from "@/lib/upload"
 
 export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl
@@ -45,16 +46,6 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     )
 
-  let photos: string[]
-  try {
-    photos = await Promise.all(files.map((f) => uploadReviewPhoto(f)))
-  } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Photo upload failed" },
-      { status: 400 }
-    )
-  }
-
   const visitedAtRaw = String(formData.get("visitedAt") ?? "")
   const parsed = createReviewSchema.safeParse({
     rating: String(formData.get("rating") ?? ""),
@@ -62,7 +53,6 @@ export async function POST(req: NextRequest) {
     comment: String(formData.get("comment") ?? ""),
     visitedAt: visitedAtRaw,
     travelType: String(formData.get("travelType") ?? ""),
-    photos,
     beachId: String(formData.get("beachId") ?? "") || undefined,
     accommodationId: String(formData.get("accommodationId") ?? "") || undefined,
   })
@@ -89,68 +79,91 @@ export async function POST(req: NextRequest) {
       { status: 409 }
     )
 
-  const review = await prisma.$transaction(async (tx) => {
-    const r = await tx.review.create({
-      data: {
-        rating,
-        title,
-        comment,
-        visitedAt: new Date(`${visitedAtRaw}-01T00:00:00.000Z`),
-        travelType,
-        photos,
-        userId,
-        beachId,
-        accommodationId,
-        status: "APPROVED",
-      } as never,
-    })
-    if (beachId) {
-      const agg = await tx.review.aggregate({
-        where: { beachId, status: "APPROVED" },
-        _avg: { rating: true },
-        _count: { rating: true },
-      })
-      await tx.beach.update({
+  const target = beachId
+    ? await prisma.beach.findUnique({
         where: { id: beachId },
-        data: {
-          avgRating: agg._avg.rating ?? (null as never),
-          reviewCount: agg._count.rating,
-        },
+        select: { slug: true },
       })
-    }
-    if (accommodationId) {
-      const agg = await tx.review.aggregate({
-        where: { accommodationId, status: "APPROVED" },
-        _avg: { rating: true },
-        _count: { rating: true },
-      })
-      await tx.accommodation.update({
+    : await prisma.accommodation.findUnique({
         where: { id: accommodationId },
-        data: {
-          avgRating: agg._avg.rating ?? (null as never),
-          reviewCount: agg._count.rating,
-        },
+        select: { slug: true },
       })
-    }
-    return r
-  })
+  if (!target)
+    return NextResponse.json(
+      { error: "Review target not found" },
+      { status: 404 }
+    )
+
+  const uploads: Awaited<ReturnType<typeof uploadReviewPhoto>>[] = []
+  const cleanup = () => cleanUpUploads(uploads.map(({ remove }) => remove))
+  try {
+    for (const file of files) uploads.push(await uploadReviewPhoto(file))
+  } catch (e) {
+    await cleanup()
+    return NextResponse.json(
+      { error: e instanceof Error ? e.message : "Photo upload failed" },
+      { status: 400 }
+    )
+  }
+
+  const review = await prisma
+    .$transaction(async (tx) => {
+      const r = await tx.review.create({
+        data: {
+          rating,
+          title,
+          comment,
+          visitedAt: new Date(`${visitedAtRaw}-01T00:00:00.000Z`),
+          travelType,
+          photos: uploads.map(({ url }) => url),
+          userId,
+          beachId,
+          accommodationId,
+          status: "APPROVED",
+        } as never,
+      })
+      if (beachId) {
+        const agg = await tx.review.aggregate({
+          where: { beachId, status: "APPROVED" },
+          _avg: { rating: true },
+          _count: { rating: true },
+        })
+        await tx.beach.update({
+          where: { id: beachId },
+          data: {
+            avgRating: agg._avg.rating ?? (null as never),
+            reviewCount: agg._count.rating,
+          },
+        })
+      }
+      if (accommodationId) {
+        const agg = await tx.review.aggregate({
+          where: { accommodationId, status: "APPROVED" },
+          _avg: { rating: true },
+          _count: { rating: true },
+        })
+        await tx.accommodation.update({
+          where: { id: accommodationId },
+          data: {
+            avgRating: agg._avg.rating ?? (null as never),
+            reviewCount: agg._count.rating,
+          },
+        })
+      }
+      return r
+    })
+    .catch(async (error: unknown) => {
+      await cleanup()
+      throw error
+    })
 
   revalidatePath("/")
   revalidatePath("/admin/reviews")
   if (beachId) {
-    const beach = await prisma.beach.findUnique({
-      where: { id: beachId },
-      select: { slug: true },
-    })
-    if (beach) revalidatePath(`/beaches/${beach.slug}`)
+    revalidatePath(`/beaches/${target.slug}`)
     revalidatePath("/beaches")
-  }
-  if (accommodationId) {
-    const acc = await prisma.accommodation.findUnique({
-      where: { id: accommodationId },
-      select: { slug: true },
-    })
-    if (acc) revalidatePath(`/accommodations/${acc.slug}`)
+  } else {
+    revalidatePath(`/accommodations/${target.slug}`)
   }
 
   return NextResponse.json(review, { status: 201 })

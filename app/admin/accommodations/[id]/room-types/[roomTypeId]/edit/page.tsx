@@ -4,9 +4,21 @@ import { redirect } from "next/navigation"
 import { notFound } from "next/navigation"
 import Link from "next/link"
 import { roomTypeSchema } from "@/lib/validations/roomType"
-import { saveUploadedFile } from "@/lib/upload"
+import { withUploadedFiles } from "@/lib/upload"
 import { validateRemoteImageUrl } from "@/lib/imageUrl"
 import { EditRoomTypeForm } from "./EditRoomTypeForm"
+
+function photoSnapshot(room: {
+  images: { id: string; url: string }[]
+  imageUrl: string | null
+}) {
+  const entries = room.images
+    .map(({ id, url }) => [id, url])
+    .sort(([a], [b]) => a.localeCompare(b))
+  return JSON.stringify(
+    entries.length > 0 || !room.imageUrl ? entries : [["legacy", room.imageUrl]]
+  )
+}
 
 async function updateRoomType(formData: FormData) {
   "use server"
@@ -19,19 +31,25 @@ async function updateRoomType(formData: FormData) {
       accommodation: { select: { slug: true } },
     },
   })
-  if (!existing) throw new Error("Room type not found")
+  if (!existing || existing.accommodationId !== accommodationId)
+    throw new Error("Room type not found")
 
-  const keptIds = formData.getAll("keptImageIds") as string[]
-  const existingUrls: string[] = existing.images
-    .filter((img) => keptIds.includes(img.id))
-    .map((img) => img.url)
+  const submittedSnapshot = formData.get("photoSnapshot")
+  const keptIds = formData.getAll("keptImageIds")
+  const snapshot = photoSnapshot(existing)
+  const legacy = existing.images.length === 0 ? existing.imageUrl : null
+  const currentIds = new Set(existing.images.map(({ id }) => id))
+  if (legacy) currentIds.add("legacy")
   if (
-    existing.images.length === 0 &&
-    existing.imageUrl &&
-    keptIds.includes("legacy")
+    (submittedSnapshot !== null && submittedSnapshot !== snapshot) ||
+    keptIds.some((id) => typeof id !== "string" || !currentIds.has(id)) ||
+    (submittedSnapshot === null && keptIds.includes("legacy"))
   ) {
-    existingUrls.push(existing.imageUrl)
+    throw new Error("Room photos have changed. Reload the form and try again.")
   }
+  const kept = submittedSnapshot === null ? currentIds : new Set(keptIds)
+  const retained = existing.images.filter(({ id }) => kept.has(id))
+  const keptLegacy = kept.has("legacy") ? legacy : null
 
   const rawRemoteUrls = String(formData.get("newRemoteUrls") ?? "")
     .split(",")
@@ -44,15 +62,6 @@ async function updateRoomType(formData: FormData) {
     newRemoteUrls.push(v.url)
   }
 
-  const uploadedFiles = formData.getAll("newUploadedFiles") as File[]
-  const newLocalPaths: string[] = []
-  for (const f of uploadedFiles) {
-    if (!f || typeof f.name !== "string" || f.size === 0) continue
-    newLocalPaths.push(await saveUploadedFile(f, { maxSize: 5 * 1024 * 1024 }))
-  }
-
-  const allUrls = [...existingUrls, ...newRemoteUrls, ...newLocalPaths]
-
   const raw = {
     name: String(formData.get("name") ?? ""),
     description: String(formData.get("description") ?? "") || undefined,
@@ -64,25 +73,53 @@ async function updateRoomType(formData: FormData) {
   const parsed = roomTypeSchema.safeParse(raw)
   if (!parsed.success) throw new Error(parsed.error.issues[0].message)
   const d = parsed.data
-  try {
-    await prisma.roomType.update({
-      where: { id: roomTypeId },
-      data: {
-        name: d.name,
-        description: d.description ?? null,
-        price: d.price,
-        maxGuests: d.maxGuests ?? null,
-        amenities: d.amenities ?? null,
-        imageUrl: allUrls[0] ?? null,
-        images: {
-          deleteMany: {},
-          create: allUrls.map((url, i) => ({ url, sortOrder: i })),
+  await withUploadedFiles(
+    formData.getAll("newUploadedFiles"),
+    async (localUrls) => {
+      const added = [...newRemoteUrls, ...localUrls]
+      if (keptLegacy && added.length > 0) added.unshift(keptLegacy)
+      const firstSortOrder =
+        retained.reduce((max, image) => Math.max(max, image.sortOrder), -1) + 1
+      await prisma.$transaction(
+        async (tx) => {
+          const current = await tx.roomType.findUnique({
+            where: { id: roomTypeId },
+            select: { images: true, imageUrl: true },
+          })
+          if (!current || photoSnapshot(current) !== snapshot) {
+            throw new Error(
+              "Room photos have changed. Reload the form and try again."
+            )
+          }
+          await tx.roomType.update({
+            where: { id: roomTypeId },
+            data: {
+              name: d.name,
+              description: d.description ?? null,
+              price: d.price,
+              maxGuests: d.maxGuests ?? null,
+              amenities: d.amenities ?? null,
+              imageUrl: retained[0]?.url ?? keptLegacy ?? added[0] ?? null,
+              images: {
+                deleteMany: {
+                  id: {
+                    in: existing.images
+                      .filter(({ id }) => !kept.has(id))
+                      .map(({ id }) => id),
+                  },
+                },
+                create: added.map((url, i) => ({
+                  url,
+                  sortOrder: firstSortOrder + i,
+                })),
+              },
+            },
+          })
         },
-      } as never,
-    })
-  } catch (e: unknown) {
-    throw e
-  }
+        { isolationLevel: "Serializable" }
+      )
+    }
+  )
   revalidatePath(`/admin/accommodations/${accommodationId}/room-types`)
   revalidatePath(`/accommodations/${existing.accommodation.slug}`)
   revalidatePath("/accommodations")
@@ -150,6 +187,7 @@ export default async function EditRoomTypePage({
         accommodationId={accommodationId}
         roomType={roomTypeData}
         initialImages={initialImages}
+        photoSnapshot={photoSnapshot(roomType)}
         updateRoomType={updateRoomType}
       />
     </div>

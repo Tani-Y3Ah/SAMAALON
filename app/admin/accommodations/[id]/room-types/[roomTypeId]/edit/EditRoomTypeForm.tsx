@@ -18,6 +18,7 @@ type Props = {
   accommodationId: string
   roomType: RoomTypeData
   initialImages: ImageData[]
+  photoSnapshot: string
   updateRoomType: (formData: FormData) => Promise<void>
 }
 
@@ -67,6 +68,7 @@ export function EditRoomTypeForm({
   accommodationId,
   roomType,
   initialImages,
+  photoSnapshot,
   updateRoomType,
 }: Props) {
   const [images, setImages] = useState<ImageData[]>(initialImages)
@@ -77,23 +79,13 @@ export function EditRoomTypeForm({
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean)
-    .filter((rawUrl) => {
-      try {
-        const parsed = new URL(rawUrl)
-        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-          return false
-        }
-        return validateRemoteImageUrl(parsed.toString()).ok
-      } catch {
-        return false
-      }
-    })
 
   return (
     <form
       action={updateRoomType}
       className="mt-4 grid gap-2 rounded-lg border p-4"
     >
+      <input type="hidden" name="photoSnapshot" value={photoSnapshot} />
       <input type="hidden" name="roomTypeId" value={roomType.id} />
       <input type="hidden" name="accommodationId" value={accommodationId} />
 

@@ -132,7 +132,7 @@ describe("createReviewSchema", () => {
     rating: 5,
     title: "Worth the trip",
     comment: "Great",
-    visitedAt: "2026-12",
+    visitedAt: "2020-12",
     travelType: "COUPLES" as const,
     beachId: cuid,
   }
@@ -177,6 +177,19 @@ describe("createReviewSchema", () => {
     expect(
       createReviewSchema.safeParse({ ...base, visitedAt: "2026-13" }).success
     ).toBe(false)
+  })
+  it("accepts the current UTC month and rejects the next month", () => {
+    const now = new Date()
+    const nextMonth = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1)
+    )
+    const parseMonth = (date: Date) =>
+      createReviewSchema.safeParse({
+        ...base,
+        visitedAt: date.toISOString().slice(0, 7),
+      }).success
+    expect(parseMonth(now)).toBe(true)
+    expect(parseMonth(nextMonth)).toBe(false)
   })
   it("rejects an unknown travel type", () => {
     expect(

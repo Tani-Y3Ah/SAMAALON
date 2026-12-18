@@ -182,23 +182,29 @@ git commit -m "feat: wire preview seed guard and script"
 
 If `git diff` shows a real password, sanitize first and do not commit the secret.
 
-### Task 3: Preview runbook + verify (manual, no code)
+<!-- coderabbit-ai-generated:v1 -->
 
-**Files:** none — user-side ops. Reference: `SAMAALON/verify-production-data.ts:6-30`, `docs/superpowers/plans/2026-09-10-supabase-database.md:80-92`.
+<!-- coderabbit-ai-generated-section:v1:d5be3c57bcd3a51d5b4d6ca4cd2f90264574e0601e635f41ec9953de3290b888 -->
 
-- [ ] **Step 1: Create Supabase preview project** (dashboard) — record `preview-ref`, set Vercel Preview env `DATABASE_URL` to pooler URI.
+### Task 3: Preview runbook and verification
+
+Export `PREVIEW_DATABASE_URL` in your shell to the direct preview database URL with the TLS and CA settings from [`.env.example`](../../../.env.example).
+
+- [ ] **Step 1: Create Supabase preview project** (dashboard) — record `preview-ref`, set the Vercel Preview `DATABASE_URL` to the pooler URI with the runtime TLS and CA settings.
 - [ ] **Step 2: Migrate preview**
 
 ```bash
-PREVIEW_DATABASE_URL="postgresql://postgres:<ENCODED-PW>@db.<preview-ref>.supabase.co:5432/postgres?schema=public" npx prisma migrate deploy
+DATABASE_URL="postgresql://postgres:<ENCODED-PW>@db.<preview-ref>.supabase.co:5432/postgres?schema=public&sslmode=require&sslaccept=strict&sslcert=<URL-ENCODED-PREVIEW-CA-PATH>" npx prisma migrate deploy
 ```
+
+The Prisma CLI uses `sslcert` for the trusted CA; the seed and verifier use `sslrootcert` through the PostgreSQL adapter. Use the same preview host and CA file in both URLs.
 
 Expected: `All migrations have been successfully applied.`
 
 - [ ] **Step 3: Seed preview (local)**
 
 ```bash
-PREVIEW_DATABASE_URL="postgresql://postgres:<ENCODED-PW>@db.<preview-ref>.supabase.co:5432/postgres?schema=public" npm run db:seed:preview
+npm run db:seed:preview
 ```
 
 Expected: `Seed completed: 10 Samal beaches...`
@@ -206,9 +212,11 @@ Expected: `Seed completed: 10 Samal beaches...`
 - [ ] **Step 4: Verify counts against preview**
 
 ```bash
-PREVIEW_DATABASE_URL="..." npx tsx verify-production-data.ts
+npx tsx verify-production-data.ts --preview
 ```
 
 Expected: `beaches:10, amenities:12, blogPosts:5`, `users:0, reviews:0`.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 - [ ] **Step 5: Smoke Vercel preview** — open preview URL `/`, `/beaches`, `/blog`; confirm 10 beaches render, no prod data touched.

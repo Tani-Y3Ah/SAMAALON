@@ -34,6 +34,10 @@ export default async function ProfilePage() {
     user.id
       ? prisma.review.findMany({
           where: { userId: user.id },
+          include: {
+            beach: { select: { name: true } },
+            accommodation: { select: { name: true } },
+          },
           orderBy: { createdAt: "desc" },
         })
       : [],
@@ -181,6 +185,8 @@ export default async function ProfilePage() {
                   review={{
                     id: r.id,
                     rating: r.rating,
+                    targetName: r.beach?.name ?? r.accommodation?.name,
+                    status: r.status,
                     title: r.title,
                     comment: r.comment,
                     visitedAt: r.visitedAt,

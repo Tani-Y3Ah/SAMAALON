@@ -34,21 +34,32 @@
 
 ## Getting started
 
-Requires **Node 22+**, npm 10+, and Docker (for the local Postgres).
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:8d1556d55d1aa63f6f5bbec16072cddf397cc884ef594bbb74a5d2696393a4e1 -->
+
+Requires **Node 22+**, npm 10+, and Docker (for the local Postgres). For the default Docker settings, set `DATABASE_URL="postgresql://samaalon:samaalon@localhost:5432/samaalon?schema=public"` in `.env`.
 
 ```bash
-make install        # one-time: npm install + prisma generate
-make dev            # start local Postgres (Docker) + Next.js dev server
+make install               # one-time: install dependencies and generate the Prisma client
+make db                    # start local Postgres and wait for readiness
+npx prisma migrate deploy  # initialize a fresh database; rerun after pulling new migrations
+make dev                   # start Next.js
 ```
 
 Without make:
 
 ```bash
 docker compose up -d --wait db
-npm install        # one-time
+npm install
 npm run db:generate
+npx prisma migrate deploy
 npm run dev
 ```
+
+Prisma client generation does not create the database tables. Seeding is optional (see [Database](#database)).
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 The app runs at <http://localhost:3000>. Stop services with `make stop`.
 

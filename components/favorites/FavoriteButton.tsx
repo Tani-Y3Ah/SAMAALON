@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useRouter } from "next/navigation"
 import { Heart } from "lucide-react"
 
 export function FavoriteButton({
@@ -14,19 +15,33 @@ export function FavoriteButton({
   initialFavorited?: boolean
   variant?: "pill" | "heart"
 }) {
+  const router = useRouter()
   const [favorited, setFavorited] = useState<boolean>(initialFavorited)
   const [loading, setLoading] = useState(false)
 
   async function toggle() {
     setLoading(true)
-    const res = await fetch("/api/favorites", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ beachId, accommodationId }),
-    })
-    const data = await res.json()
-    if (res.ok) setFavorited(data.favorited)
-    setLoading(false)
+    try {
+      const res = await fetch("/api/favorites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ beachId, accommodationId }),
+      })
+      if (res.status === 401) {
+        const returnUrl =
+          window.location.pathname +
+          window.location.search +
+          window.location.hash
+        router.push(`/login?callbackUrl=${encodeURIComponent(returnUrl)}`)
+      } else if (res.ok) {
+        const data = await res.json()
+        setFavorited(data.favorited)
+      }
+    } catch {
+      // Leave the saved state unchanged so the visitor can retry.
+    } finally {
+      setLoading(false)
+    }
   }
 
   if (variant === "heart") {

@@ -22,9 +22,14 @@ export const createReviewSchema = z
     rating: z.coerce.number().int().min(1).max(5),
     title: z.string().trim().min(1).max(120),
     comment: z.string().trim().min(1).max(2500),
-    visitedAt: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, {
-      message: "Pick the month and year you visited",
-    }),
+    visitedAt: z
+      .string()
+      .regex(/^\d{4}-(0[1-9]|1[0-2])$/, {
+        message: "Pick the month and year you visited",
+      })
+      .refine((month) => month <= new Date().toISOString().slice(0, 7), {
+        message: "Visit month cannot be in the future",
+      }),
     travelType: z.enum(TRAVEL_TYPES),
     photos: z.array(z.string().min(1)).max(5).optional().default([]),
     beachId: z.string().cuid().optional(),

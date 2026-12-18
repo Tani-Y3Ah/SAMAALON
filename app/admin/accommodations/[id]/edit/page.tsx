@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma"
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import Link from "next/link"
-import { saveUploadedFile } from "@/lib/upload"
+import { withUploadedFiles } from "@/lib/upload"
 import { validateRemoteImageUrl } from "@/lib/imageUrl"
 import { EditAccommodationForm } from "./EditAccommodationForm"
 
@@ -33,16 +33,6 @@ async function updateAccommodation(formData: FormData) {
     newRemoteUrls.push(v.url)
   }
 
-  const uploadedFiles = formData.getAll("newUploadedFiles") as File[]
-  const newLocalPaths: string[] = []
-  for (const f of uploadedFiles) {
-    if (!f || typeof (f as File).name !== "string" || (f as File).size === 0)
-      continue
-    newLocalPaths.push(await saveUploadedFile(f, { maxSize: 5 * 1024 * 1024 }))
-  }
-
-  const allUrls = [...existingUrls, ...newRemoteUrls, ...newLocalPaths]
-
   const raw = {
     name: String(formData.get("name") ?? ""),
     slug: String(formData.get("slug") ?? ""),
@@ -70,25 +60,31 @@ async function updateAccommodation(formData: FormData) {
   if (!parsed.success) throw new Error(parsed.error.issues[0].message)
 
   try {
-    await prisma.accommodation.update({
-      where: { id },
-      data: {
-        name: raw.name,
-        slug: raw.slug,
-        beachId: raw.beachId,
-        facebookUrl: raw.facebookUrl,
-        description: raw.description || raw.name,
-        priceRange: raw.priceRange,
-        contactInfo: raw.contactInfo,
-        checkInTime: raw.checkInTime,
-        checkOutTime: raw.checkOutTime,
-        maxGuests: raw.maxGuests ? Number(raw.maxGuests) : (null as never),
-        images: {
-          deleteMany: {},
-          create: allUrls.map((url, i) => ({ url, sortOrder: i })),
-        },
-      } as never,
-    })
+    await withUploadedFiles(
+      formData.getAll("newUploadedFiles"),
+      async (newLocalPaths) => {
+        const allUrls = [...existingUrls, ...newRemoteUrls, ...newLocalPaths]
+        await prisma.accommodation.update({
+          where: { id },
+          data: {
+            name: raw.name,
+            slug: raw.slug,
+            beachId: raw.beachId,
+            facebookUrl: raw.facebookUrl,
+            description: raw.description || raw.name,
+            priceRange: raw.priceRange,
+            contactInfo: raw.contactInfo,
+            checkInTime: raw.checkInTime,
+            checkOutTime: raw.checkOutTime,
+            maxGuests: raw.maxGuests ? Number(raw.maxGuests) : (null as never),
+            images: {
+              deleteMany: {},
+              create: allUrls.map((url, i) => ({ url, sortOrder: i })),
+            },
+          } as never,
+        })
+      }
+    )
   } catch (e: unknown) {
     const err = e as { code?: string }
     if (err.code === "P2002") throw new Error("Slug already taken")

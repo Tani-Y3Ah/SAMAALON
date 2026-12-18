@@ -15,16 +15,41 @@ export function PhotoGallery({
   const [openIndex, setOpenIndex] = useState<number | null>(null)
   const count = images.length
 
+  const lightbox = openIndex !== null && (
+    <Lightbox
+      images={images}
+      alt={alt}
+      index={openIndex}
+      onIndexChange={setOpenIndex}
+      onClose={() => setOpenIndex(null)}
+    />
+  )
+
   if (count <= 1) {
-    return (
-      <div className="h-64 w-full overflow-hidden rounded-2xl bg-slate-100 sm:h-[420px]">
-        <SafeImage
-          key={images[0]}
-          src={images[0]}
-          alt={alt}
-          className="h-full w-full object-cover"
-        />
-      </div>
+    const className =
+      "h-64 w-full overflow-hidden rounded-2xl bg-slate-100 sm:h-[420px]"
+    const preview = (
+      <SafeImage
+        key={images[0]}
+        src={images[0]}
+        alt={alt}
+        className="h-full w-full object-cover"
+      />
+    )
+    return count === 1 ? (
+      <>
+        <button
+          type="button"
+          onClick={() => setOpenIndex(0)}
+          aria-label="Open photo"
+          className={className}
+        >
+          {preview}
+        </button>
+        {lightbox}
+      </>
+    ) : (
+      <div className={className}>{preview}</div>
     )
   }
 
@@ -90,15 +115,7 @@ export function PhotoGallery({
         )}
       </div>
 
-      {openIndex !== null && (
-        <Lightbox
-          images={images}
-          alt={alt}
-          index={openIndex}
-          onIndexChange={setOpenIndex}
-          onClose={() => setOpenIndex(null)}
-        />
-      )}
+      {lightbox}
     </>
   )
 }

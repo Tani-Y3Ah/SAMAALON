@@ -1,3 +1,4 @@
+import type { ModerationStatus } from "@prisma/client"
 import { StarDots } from "@/components/ui/StarDots"
 import { TRAVEL_TYPE_LABELS } from "@/lib/validations/review"
 
@@ -6,6 +7,8 @@ type TravelType = keyof typeof TRAVEL_TYPE_LABELS
 export type ReviewWithUser = {
   id: string
   rating: number
+  targetName?: string
+  status?: ModerationStatus
   title: string
   comment: string
   visitedAt: Date | string | null
@@ -61,6 +64,16 @@ export function ReviewCard({ review }: { review: ReviewWithUser }) {
       </div>
 
       <div className="mt-4">
+        {review.targetName && (
+          <p className="mb-1 text-sm font-semibold text-[#1C2A28]">
+            {review.targetName}
+          </p>
+        )}
+        {review.status && (
+          <span className="mb-2 inline-block rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700 capitalize">
+            {review.status.toLowerCase()}
+          </span>
+        )}
         <StarDots rating={review.rating} />
         {review.title ? (
           <h3 className="mt-2 text-sm font-bold text-[#1C2A28]">

@@ -1,49 +1,65 @@
 import crypto from "node:crypto"
-import { saveUploadedFile } from "@/lib/upload"
+import {
+  cleanUpUploads,
+  validateUpload,
+  writeValidatedUpload,
+} from "@/lib/upload"
 
-const MAX_SIZE = 5 * 1024 * 1024
-const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"]
-
-// shortcut: falls back to local /uploads/ when Cloudinary env vars are unset.
-// Set CLOUDINARY_CLOUD_NAME/API_KEY/API_SECRET before deploying for persistent photos.
-export async function uploadReviewPhoto(file: File): Promise<string> {
+export async function uploadReviewPhoto(file: File) {
+  const prepared = await validateUpload(file)
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME
   const apiKey = process.env.CLOUDINARY_API_KEY
   const apiSecret = process.env.CLOUDINARY_API_SECRET
 
   if (!cloudName || !apiKey || !apiSecret) {
-    return saveUploadedFile(file, {
-      maxSize: MAX_SIZE,
-      allowedTypes: ALLOWED_TYPES,
+    return writeValidatedUpload(prepared)
+  }
+
+  const endpoint = `https://api.cloudinary.com/v1_1/${cloudName}/image`
+  async function request(
+    action: "upload" | "destroy",
+    fields: Record<string, string>,
+    photo?: File
+  ) {
+    const params = new URLSearchParams({
+      ...fields,
+      timestamp: Math.floor(Date.now() / 1000).toString(),
     })
+    params.sort()
+    const signature = crypto
+      .createHash("sha256")
+      .update(
+        [...params].map(([key, value]) => `${key}=${value}`).join("&") +
+          apiSecret
+      )
+      .digest("hex")
+
+    const body = new FormData()
+    for (const [key, value] of params) body.append(key, value)
+    body.append("api_key", apiKey!)
+    body.append("signature", signature)
+    if (photo) body.append("file", photo)
+    return fetch(`${endpoint}/${action}`, { method: "POST", body })
   }
 
-  if (file.size > MAX_SIZE) throw new Error("Photo must be 5MB or smaller")
-  if (!ALLOWED_TYPES.includes(file.type)) {
-    throw new Error("Photo must be a JPEG, PNG, or WebP image")
+  const publicId = `samaalon/reviews/${crypto.randomUUID()}`
+  const remove = async () => {
+    const res = await request("destroy", { public_id: publicId })
+    if (!res.ok) throw new Error("Cloudinary photo cleanup failed")
+    const { result } = (await res.json()) as { result?: string }
+    if (result !== "ok" && result !== "not found") {
+      throw new Error("Cloudinary photo cleanup failed")
+    }
   }
 
-  const timestamp = Math.floor(Date.now() / 1000).toString()
-  const folder = "samaalon/reviews"
-  // Cloudinary accepts SHA-256 signatures by default.
-  const signature = crypto
-    .createHash("sha256")
-    .update(`folder=${folder}&timestamp=${timestamp}${apiSecret}`)
-    .digest("hex")
-
-  const body = new FormData()
-  body.append("file", file)
-  body.append("api_key", apiKey)
-  body.append("timestamp", timestamp)
-  body.append("folder", folder)
-  body.append("signature", signature)
-
-  const res = await fetch(
-    `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
-    { method: "POST", body }
-  )
-  if (!res.ok) throw new Error("Photo upload failed")
-  const data = (await res.json()) as { secure_url?: string }
-  if (!data.secure_url) throw new Error("Photo upload failed")
-  return data.secure_url
+  try {
+    const res = await request("upload", { public_id: publicId }, file)
+    if (!res.ok) throw new Error("Photo upload failed")
+    const data = (await res.json()) as { secure_url?: string }
+    if (!data.secure_url) throw new Error("Photo upload failed")
+    return { url: data.secure_url, remove }
+  } catch (error) {
+    await cleanUpUploads([remove])
+    throw error
+  }
 }
