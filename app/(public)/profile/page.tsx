@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth"
 import { redirect } from "next/navigation"
 import { prisma } from "@/lib/prisma"
 import Link from "next/link"
+import { ReviewCard } from "@/components/reviews/ReviewCard"
 
 export default async function ProfilePage() {
   const session = await auth()
@@ -33,7 +34,6 @@ export default async function ProfilePage() {
     user.id
       ? prisma.review.findMany({
           where: { userId: user.id },
-          include: { beach: true, accommodation: true },
           orderBy: { createdAt: "desc" },
         })
       : [],
@@ -175,48 +175,26 @@ export default async function ProfilePage() {
             </p>
           ) : (
             <div className="space-y-4">
-              {reviews.map((r) => {
-                const targetName =
-                  r.beach?.name || r.accommodation?.name || "Target"
-                return (
-                  <div
-                    key={r.id}
-                    className="rounded-2xl border border-[#1C2A28]/10 bg-white p-6 shadow-sm"
-                  >
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-[#1C2A28]">
-                        Review for {targetName}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-amber-500">
-                          ⭐ {r.rating} / 5
-                        </span>
-                        {r.status === "PENDING" && (
-                          <span className="rounded-full border border-amber-300 bg-amber-100 px-3 py-1 text-[10px] font-bold text-amber-800">
-                            🟡 Pending Moderation
-                          </span>
-                        )}
-                        {r.status === "APPROVED" && (
-                          <span className="rounded-full border border-emerald-300 bg-emerald-100 px-3 py-1 text-[10px] font-bold text-emerald-800">
-                            🟢 Approved & Live
-                          </span>
-                        )}
-                        {r.status === "REJECTED" && (
-                          <span className="rounded-full border border-rose-300 bg-rose-100 px-3 py-1 text-[10px] font-bold text-rose-800">
-                            🔴 Rejected
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <p className="mt-3 text-xs leading-relaxed text-[#5A6B68]">
-                      {r.comment}
-                    </p>
-                    <span className="mt-3 block text-[10px] text-[#5A6B68]/60">
-                      {new Date(r.createdAt).toLocaleDateString()}
-                    </span>
-                  </div>
-                )
-              })}
+              {reviews.map((r) => (
+                <ReviewCard
+                  key={r.id}
+                  review={{
+                    id: r.id,
+                    rating: r.rating,
+                    title: r.title,
+                    comment: r.comment,
+                    visitedAt: r.visitedAt,
+                    travelType: r.travelType,
+                    photos: r.photos,
+                    createdAt: r.createdAt,
+                    user: {
+                      name: user.name ?? null,
+                      email: user.email ?? "",
+                      image: user.image ?? null,
+                    },
+                  }}
+                />
+              ))}
             </div>
           )}
         </div>

@@ -128,20 +128,24 @@ describe("roomTypeSchema", () => {
 
 describe("createReviewSchema", () => {
   const cuid = "cl123456789012345678901234"
+  const base = {
+    rating: 5,
+    title: "Worth the trip",
+    comment: "Great",
+    visitedAt: "2026-12",
+    travelType: "COUPLES" as const,
+    beachId: cuid,
+  }
   it("accepts beach review", () => {
-    expect(
-      createReviewSchema.safeParse({
-        rating: 5,
-        comment: "Great",
-        beachId: cuid,
-      }).success
-    ).toBe(true)
+    expect(createReviewSchema.safeParse(base).success).toBe(true)
   })
   it("accepts accommodation review", () => {
     expect(
       createReviewSchema.safeParse({
+        ...base,
         rating: 4,
         comment: "Nice",
+        beachId: undefined,
         accommodationId: cuid,
       }).success
     ).toBe(true)
@@ -149,22 +153,42 @@ describe("createReviewSchema", () => {
   it("rejects both beach and accommodation (XOR)", () => {
     expect(
       createReviewSchema.safeParse({
-        rating: 5,
-        comment: "x",
-        beachId: cuid,
+        ...base,
         accommodationId: cuid,
       }).success
     ).toBe(false)
   })
   it("rejects neither target", () => {
     expect(
-      createReviewSchema.safeParse({ rating: 5, comment: "x" }).success
+      createReviewSchema.safeParse({ ...base, beachId: undefined }).success
     ).toBe(false)
   })
   it("rejects rating out of range", () => {
     expect(
-      createReviewSchema.safeParse({ rating: 6, comment: "x", beachId: cuid })
-        .success
+      createReviewSchema.safeParse({ ...base, rating: 6 }).success
+    ).toBe(false)
+  })
+  it("rejects a missing title", () => {
+    expect(
+      createReviewSchema.safeParse({ ...base, title: "  " }).success
+    ).toBe(false)
+  })
+  it("rejects an invalid visit month", () => {
+    expect(
+      createReviewSchema.safeParse({ ...base, visitedAt: "2026-13" }).success
+    ).toBe(false)
+  })
+  it("rejects an unknown travel type", () => {
+    expect(
+      createReviewSchema.safeParse({ ...base, travelType: "ALONE" }).success
+    ).toBe(false)
+  })
+  it("rejects more than 5 photos", () => {
+    expect(
+      createReviewSchema.safeParse({
+        ...base,
+        photos: Array.from({ length: 6 }, (_, i) => `/uploads/${i}.jpg`),
+      }).success
     ).toBe(false)
   })
 })
