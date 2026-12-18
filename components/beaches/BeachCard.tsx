@@ -66,9 +66,7 @@ export function BeachCard({
 
         <p className="mt-1.5 text-[11px] font-semibold tracking-wide text-[#5A6B68] uppercase">
           {beach.location}
-          {beach.entranceFee
-            ? ` · ₱${String(beach.entranceFee)} entrance`
-            : ""}
+          {beach.entranceFee ? ` · ₱${String(beach.entranceFee)} entrance` : ""}
         </p>
       </div>
     </article>

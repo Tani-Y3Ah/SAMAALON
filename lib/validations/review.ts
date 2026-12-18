@@ -8,13 +8,14 @@ export const TRAVEL_TYPES = [
   "SOLO",
 ] as const
 
-export const TRAVEL_TYPE_LABELS: Record<(typeof TRAVEL_TYPES)[number], string> = {
-  BUSINESS: "Business",
-  COUPLES: "Couples",
-  FAMILY: "Family",
-  FRIENDS: "Friends",
-  SOLO: "Solo",
-}
+export const TRAVEL_TYPE_LABELS: Record<(typeof TRAVEL_TYPES)[number], string> =
+  {
+    BUSINESS: "Business",
+    COUPLES: "Couples",
+    FAMILY: "Family",
+    FRIENDS: "Friends",
+    SOLO: "Solo",
+  }
 
 export const createReviewSchema = z
   .object({

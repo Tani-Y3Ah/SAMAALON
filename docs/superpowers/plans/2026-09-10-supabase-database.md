@@ -10,21 +10,23 @@
 
 ## Global Constraints
 
-* `DATABASE_URL` value is never committed, never pasted in chat. User sets it directly in local `.env` and Vercel dashboard.
-* `.env*` is gitignored; only `.env.example` is committed.
-* Preserve Edge-safe split: `lib/auth.config.ts` / `lib/auth.ts`, `middleware.ts` untouched.
-* No rotation of `AUTH_SECRET`, `AUTH_GOOGLE_ID/SECRET`, `ADMIN_EMAIL`.
-* Fresh Supabase DB: apply migrations, do not baseline/resolve unless drift is proven.
-* Supabase host: `db.nnczxxdmmzpqaptinxsw.supabase.co:5432`, database `postgres`, user `postgres`.
+- `DATABASE_URL` value is never committed, never pasted in chat. User sets it directly in local `.env` and Vercel dashboard.
+- `.env*` is gitignored; only `.env.example` is committed.
+- Preserve Edge-safe split: `lib/auth.config.ts` / `lib/auth.ts`, `middleware.ts` untouched.
+- No rotation of `AUTH_SECRET`, `AUTH_GOOGLE_ID/SECRET`, `ADMIN_EMAIL`.
+- Fresh Supabase DB: apply migrations, do not baseline/resolve unless drift is proven.
+- Supabase host: `db.nnczxxdmmzpqaptinxsw.supabase.co:5432`, database `postgres`, user `postgres`.
 
 ---
 
 ### Task 1: Local `.env` — point at Supabase (user-side)
 
 **Files:**
+
 - Modify: `SAMAALON/.env:2` (`DATABASE_URL=...` line only)
 
 **Interfaces:**
+
 - Consumes: Supabase password (user-held, percent-encoded)
 - Produces: `DATABASE_URL="postgresql://postgres:<ENCODED-PW>@db.nnczxxdmmzpqaptinxsw.supabase.co:5432/postgres?schema=public"` available to Prisma CLI + runtime
 
@@ -40,6 +42,7 @@ Expected: `1 migration found ... not yet applied: 20260821162135_init` on empty 
 ### Task 2: Apply migrations to empty Supabase DB
 
 **Files:**
+
 - Read: `prisma/migrations/20260821162135_init/`, `prisma.config.ts:4-12`
 - No modifications.
 

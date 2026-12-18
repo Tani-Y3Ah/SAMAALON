@@ -164,14 +164,14 @@ describe("createReviewSchema", () => {
     ).toBe(false)
   })
   it("rejects rating out of range", () => {
-    expect(
-      createReviewSchema.safeParse({ ...base, rating: 6 }).success
-    ).toBe(false)
+    expect(createReviewSchema.safeParse({ ...base, rating: 6 }).success).toBe(
+      false
+    )
   })
   it("rejects a missing title", () => {
-    expect(
-      createReviewSchema.safeParse({ ...base, title: "  " }).success
-    ).toBe(false)
+    expect(createReviewSchema.safeParse({ ...base, title: "  " }).success).toBe(
+      false
+    )
   })
   it("rejects an invalid visit month", () => {
     expect(

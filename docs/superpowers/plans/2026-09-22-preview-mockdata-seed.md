@@ -10,32 +10,34 @@
 
 ## Global Constraints
 
-* Never auto-run seed in `postinstall`, `build`, Vercel build/deploy, or app startup — `db:seed` stays manual-only (`AGENTS.md §2.2`).
-* Seed stays idempotent via `upsert()` on `slug`/`name` — no `deleteMany()`, no `migrate reset` (`AGENTS.md §2.3-2.4`).
-* Seed only touches seed-owned `Amenity, Beach, Accommodation, RoomType, BlogCategory, BlogPost` + joins/images — never `User, Review, Favorite*` (`AGENTS.md §2.5,2.7`).
-* No secrets committed — preview URL lives in local `.env` as `PREVIEW_DATABASE_URL` + Vercel Dashboard preview env, never in chat/commit.
-* Production stays empty — preview seed must abort if URL looks like prod unless `--allow-prod` passed.
-* `.env.example` must contain only placeholders (`<ENCODED-PW>`, `<preview-ref>`), never a real password.
+- Never auto-run seed in `postinstall`, `build`, Vercel build/deploy, or app startup — `db:seed` stays manual-only (`AGENTS.md §2.2`).
+- Seed stays idempotent via `upsert()` on `slug`/`name` — no `deleteMany()`, no `migrate reset` (`AGENTS.md §2.3-2.4`).
+- Seed only touches seed-owned `Amenity, Beach, Accommodation, RoomType, BlogCategory, BlogPost` + joins/images — never `User, Review, Favorite*` (`AGENTS.md §2.5,2.7`).
+- No secrets committed — preview URL lives in local `.env` as `PREVIEW_DATABASE_URL` + Vercel Dashboard preview env, never in chat/commit.
+- Production stays empty — preview seed must abort if URL looks like prod unless `--allow-prod` passed.
+- `.env.example` must contain only placeholders (`<ENCODED-PW>`, `<preview-ref>`), never a real password.
 
 ---
 
 ## File Structure
 
-* Modify: `SAMAALON/prisma/seed.ts:1-8` — import guard, call `resolveSeedUrl()` before `main()`.
-* Create: `SAMAALON/lib/seedEnv.ts` — pure `resolveSeedUrl()` + `assertSafeSeedEnv()` for testability.
-* Create: `SAMAALON/lib/__tests__/seedEnv.test.ts` — vitest coverage for guard.
-* Modify: `SAMAALON/package.json:19` — add `db:seed:preview`.
-* Modify: `SAMAALON/.env.example:1-9` — document `PREVIEW_DATABASE_URL` with placeholders only; sanitize any real credential to placeholder before commit.
+- Modify: `SAMAALON/prisma/seed.ts:1-8` — import guard, call `resolveSeedUrl()` before `main()`.
+- Create: `SAMAALON/lib/seedEnv.ts` — pure `resolveSeedUrl()` + `assertSafeSeedEnv()` for testability.
+- Create: `SAMAALON/lib/__tests__/seedEnv.test.ts` — vitest coverage for guard.
+- Modify: `SAMAALON/package.json:19` — add `db:seed:preview`.
+- Modify: `SAMAALON/.env.example:1-9` — document `PREVIEW_DATABASE_URL` with placeholders only; sanitize any real credential to placeholder before commit.
 
 ---
 
 ### Task 1: Seed env-guard (testable)
 
 **Files:**
+
 - Create: `SAMAALON/lib/seedEnv.ts`
 - Test: `SAMAALON/lib/__tests__/seedEnv.test.ts`
 
 **Interfaces:**
+
 - Consumes: `process.env.DATABASE_URL`, `process.env.PREVIEW_DATABASE_URL`
 - Produces: `resolveSeedUrl(argv: string[]): string`, `assertSafeSeedEnv(url: string, argv: string[]): void` — Task 2 imports both.
 
@@ -49,12 +51,18 @@ import { assertSafeSeedEnv } from "../seedEnv"
 describe("assertSafeSeedEnv", () => {
   it("aborts when URL contains prod marker without --allow-prod", () => {
     expect(() =>
-      assertSafeSeedEnv("postgresql://postgres@db.nnczxxdmmzpqaptinxsw.supabase.co:5432/postgres", [])
+      assertSafeSeedEnv(
+        "postgresql://postgres@db.nnczxxdmmzpqaptinxsw.supabase.co:5432/postgres",
+        []
+      )
     ).toThrow(/preview/i)
   })
   it("passes for preview URL", () => {
     expect(() =>
-      assertSafeSeedEnv("postgresql://postgres@db.preview-xyz.supabase.co:5432/postgres", ["--preview"])
+      assertSafeSeedEnv(
+        "postgresql://postgres@db.preview-xyz.supabase.co:5432/postgres",
+        ["--preview"]
+      )
     ).not.toThrow()
   })
 })
@@ -70,17 +78,27 @@ Expected: FAIL with "Cannot find module '../seedEnv'"
 ```ts
 // SAMAALON/lib/seedEnv.ts
 export function assertSafeSeedEnv(url: string, argv: string[]): void {
-  if (!url) throw new Error("Missing DATABASE_URL / PREVIEW_DATABASE_URL for seed. Set PREVIEW_DATABASE_URL locally, never commit it.")
+  if (!url)
+    throw new Error(
+      "Missing DATABASE_URL / PREVIEW_DATABASE_URL for seed. Set PREVIEW_DATABASE_URL locally, never commit it."
+    )
   const allowProd = argv.includes("--allow-prod")
   const looksProd = url.includes("nnczxxdmmzpqaptinxsw")
   if (looksProd && !allowProd) {
-    throw new Error("Refusing to seed what looks like PROD. Use PREVIEW_DATABASE_URL or pass --allow-prod for deliberate prod baseline.")
+    throw new Error(
+      "Refusing to seed what looks like PROD. Use PREVIEW_DATABASE_URL or pass --allow-prod for deliberate prod baseline."
+    )
   }
 }
 export function resolveSeedUrl(argv: string[]): string {
   const isPreview = argv.includes("--preview")
-  const url = isPreview ? process.env.PREVIEW_DATABASE_URL : process.env.DATABASE_URL
-  if (!url) throw new Error(isPreview ? "Missing PREVIEW_DATABASE_URL" : "Missing DATABASE_URL")
+  const url = isPreview
+    ? process.env.PREVIEW_DATABASE_URL
+    : process.env.DATABASE_URL
+  if (!url)
+    throw new Error(
+      isPreview ? "Missing PREVIEW_DATABASE_URL" : "Missing DATABASE_URL"
+    )
   assertSafeSeedEnv(url, argv)
   return url
 }
@@ -101,11 +119,13 @@ git commit -m "feat: add preview seed env guard"
 ### Task 2: Wire guard + preview script
 
 **Files:**
+
 - Modify: `SAMAALON/prisma/seed.ts:1-8`
 - Modify: `SAMAALON/package.json:19`
 - Test: `SAMAALON/lib/__tests__/seedEnv.test.ts` (existing, must still pass)
 
 **Interfaces:**
+
 - Consumes: `resolveSeedUrl()` from Task 1
 - Produces: `npm run db:seed:preview` usable by Task 3 runbook.
 

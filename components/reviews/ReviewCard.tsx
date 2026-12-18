@@ -67,9 +67,7 @@ export function ReviewCard({ review }: { review: ReviewWithUser }) {
             {review.title}
           </h3>
         ) : null}
-        {meta ? (
-          <p className="mt-0.5 text-xs text-[#5A6B68]">{meta}</p>
-        ) : null}
+        {meta ? <p className="mt-0.5 text-xs text-[#5A6B68]">{meta}</p> : null}
         <p className="mt-2 text-xs leading-relaxed whitespace-pre-line text-[#5A6B68]">
           {review.comment}
         </p>
