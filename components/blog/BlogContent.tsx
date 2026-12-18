@@ -190,9 +190,14 @@ export function BlogContent({
             Essential guides for discovering Samal Island — from ferry schedules
             and island hopping tips to top beaches and resort recommendations.
           </p>
+        </div>
+      </section>
 
+      {/* Sticky category + search bar */}
+      <div className="glass-nav sticky top-16 z-30 w-full border-y border-[#1C2A28]/10 px-4 py-4 transition-all sm:px-8">
+        <div className="mx-auto max-w-7xl">
           {/* Category + search layout: Row 1 = first 6 pills + flexible search, Row 2 = remaining pills */}
-          <div className="mt-8 flex flex-col gap-3">
+          <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={() => handleCategoryClick("all")}
@@ -394,7 +399,7 @@ export function BlogContent({
             </p>
           )}
         </div>
-      </section>
+      </div>
 
       {/* Blog Cards Grid */}
       <section className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-8">
