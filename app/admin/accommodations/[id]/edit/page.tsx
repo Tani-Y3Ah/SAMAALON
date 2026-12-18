@@ -16,12 +16,9 @@ async function updateAccommodation(formData: FormData) {
   if (!existing) throw new Error("Accommodation not found")
 
   const keptIds = formData.getAll("keptImageIds") as string[]
-  const hasKeptInput = formData.has("keptImageIds")
-  const existingFiltered = hasKeptInput
-    ? (existing.images as unknown as { id: string; url: string }[]).filter(
-        (img) => keptIds.includes(img.id)
-      )
-    : (existing.images as unknown as { id: string; url: string }[])
+  const existingFiltered = (
+    existing.images as unknown as { id: string; url: string }[]
+  ).filter((img) => keptIds.includes(img.id))
   const existingUrls = existingFiltered.map((i) => i.url)
 
   const newUrlStr = String(formData.get("newRemoteUrls") ?? "").trim()
@@ -41,12 +38,7 @@ async function updateAccommodation(formData: FormData) {
   for (const f of uploadedFiles) {
     if (!f || typeof (f as File).name !== "string" || (f as File).size === 0)
       continue
-    try {
-      const path = await saveUploadedFile(f, { maxSize: 5 * 1024 * 1024 })
-      newLocalPaths.push(path)
-    } catch (e) {
-      console.error("Upload error:", e)
-    }
+    newLocalPaths.push(await saveUploadedFile(f, { maxSize: 5 * 1024 * 1024 }))
   }
 
   const allUrls = [...existingUrls, ...newRemoteUrls, ...newLocalPaths]
@@ -103,9 +95,10 @@ async function updateAccommodation(formData: FormData) {
     throw e
   }
   revalidatePath("/admin/accommodations")
+  revalidatePath(`/admin/accommodations/${id}/room-types`)
+  revalidatePath(`/accommodations/${existing.slug}`)
   revalidatePath("/accommodations")
   revalidatePath("/")
-  revalidatePath(`/admin/accommodations/${id}/room-types`)
   redirect("/admin/accommodations")
 }
 
