@@ -1,5 +1,4 @@
-import { mkdir, unlink, writeFile } from "node:fs/promises"
-import { join } from "node:path"
+import { uploadCloudinaryImage } from "@/lib/cloudinaryUpload"
 
 const formats = {
   "image/jpeg": {
@@ -23,7 +22,6 @@ const formats = {
 }
 type ImageType = keyof typeof formats
 type UploadOptions = { maxSize?: number; allowedTypes?: string[] }
-const uploadDir = join("public", "uploads")
 
 export async function validateUpload(
   file: Blob,
@@ -56,28 +54,14 @@ export async function cleanUpUploads(cleanups: (() => Promise<void>)[]) {
   }
 }
 
-export async function writeValidatedUpload({
-  buffer,
-  ext,
-}: Awaited<ReturnType<typeof validateUpload>>) {
-  await mkdir(uploadDir, { recursive: true })
-  const name = `${crypto.randomUUID()}-${Date.now()}.${ext}`
-  const dest = join(uploadDir, name)
-  const remove = async () => {
-    try {
-      await unlink(dest)
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
-    }
-  }
-  try {
-    await writeFile(dest, buffer, { flag: "wx" })
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "EEXIST")
-      await cleanUpUploads([remove])
-    throw error
-  }
-  return { url: `/uploads/${name}`, remove }
+export async function writeValidatedUpload(prepared: {
+  buffer: Buffer
+  ext: string
+}) {
+  return uploadCloudinaryImage(
+    prepared,
+    `samaalon/uploads/${crypto.randomUUID()}`
+  )
 }
 
 export async function saveUploadedFile(file: Blob, options?: UploadOptions) {
