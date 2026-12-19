@@ -230,7 +230,7 @@ export default async function AdminReviewsPage({
               className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#1C2A28]/10 bg-white p-6 shadow-sm sm:flex-row sm:items-center"
             >
               <div className="space-y-1">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-bold text-amber-500">
                     ⭐ {r.rating} / 5
                   </span>
@@ -241,9 +241,30 @@ export default async function AdminReviewsPage({
                     for <strong className="text-[#2D6A4F]">{targetName}</strong>
                   </span>
                 </div>
+                {r.title ? (
+                  <p className="text-xs font-bold text-[#1C2A28]">{r.title}</p>
+                ) : null}
                 <p className="text-xs leading-relaxed text-[#5A6B68]">
                   {r.comment}
                 </p>
+                {r.photos.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {r.photos.map((url, i) => (
+                      <a
+                        key={`${url}-${i}`}
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <img
+                          src={url}
+                          alt={`Review photo ${i + 1}`}
+                          className="h-12 w-12 rounded object-cover"
+                        />
+                      </a>
+                    ))}
+                  </div>
+                ) : null}
                 <div className="flex items-center gap-2 pt-1">
                   {r.status === "PENDING" && (
                     <span className="rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-800">

@@ -2,9 +2,17 @@ import { prisma } from "@/lib/prisma"
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import Link from "next/link"
-import { saveUploadedFile } from "@/lib/upload"
+import { withUploadedFiles } from "@/lib/upload"
 import { validateRemoteImageUrl } from "@/lib/imageUrl"
 import { EditAccommodationForm } from "./EditAccommodationForm"
+
+function photoSnapshot(images: { id: string; url: string }[]) {
+  return JSON.stringify(
+    images
+      .map(({ id, url }) => [id, url])
+      .sort(([a], [b]) => a.localeCompare(b))
+  )
+}
 
 async function updateAccommodation(formData: FormData) {
   "use server"
@@ -15,14 +23,26 @@ async function updateAccommodation(formData: FormData) {
   })
   if (!existing) throw new Error("Accommodation not found")
 
-  const keptIds = formData.getAll("keptImageIds") as string[]
-  const hasKeptInput = formData.has("keptImageIds")
-  const existingFiltered = hasKeptInput
-    ? (existing.images as unknown as { id: string; url: string }[]).filter(
-        (img) => keptIds.includes(img.id)
-      )
-    : (existing.images as unknown as { id: string; url: string }[])
-  const existingUrls = existingFiltered.map((i) => i.url)
+  const snapshot = photoSnapshot(existing.images)
+  const submittedSnapshot = formData.get("photoSnapshot")
+  const keptIds = formData.getAll("keptImageIds")
+  const keptIdSet = new Set(keptIds)
+  if (
+    submittedSnapshot !== snapshot ||
+    keptIds.some(
+      (kept) =>
+        typeof kept !== "string" ||
+        !existing.images.some((img) => img.id === kept)
+    )
+  ) {
+    throw new Error(
+      "Accommodation photos have changed. Reload the form and try again."
+    )
+  }
+  const retained = existing.images.filter((img) => keptIdSet.has(img.id))
+  const removedIds = existing.images
+    .filter((img) => !keptIdSet.has(img.id))
+    .map((img) => img.id)
 
   const newUrlStr = String(formData.get("newRemoteUrls") ?? "").trim()
   const rawRemoteUrls = newUrlStr
@@ -35,21 +55,6 @@ async function updateAccommodation(formData: FormData) {
     if (!v.ok) throw new Error(v.error)
     newRemoteUrls.push(v.url)
   }
-
-  const uploadedFiles = formData.getAll("newUploadedFiles") as File[]
-  const newLocalPaths: string[] = []
-  for (const f of uploadedFiles) {
-    if (!f || typeof (f as File).name !== "string" || (f as File).size === 0)
-      continue
-    try {
-      const path = await saveUploadedFile(f, { maxSize: 5 * 1024 * 1024 })
-      newLocalPaths.push(path)
-    } catch (e) {
-      console.error("Upload error:", e)
-    }
-  }
-
-  const allUrls = [...existingUrls, ...newRemoteUrls, ...newLocalPaths]
 
   const raw = {
     name: String(formData.get("name") ?? ""),
@@ -78,34 +83,70 @@ async function updateAccommodation(formData: FormData) {
   if (!parsed.success) throw new Error(parsed.error.issues[0].message)
 
   try {
-    await prisma.accommodation.update({
-      where: { id },
-      data: {
-        name: raw.name,
-        slug: raw.slug,
-        beachId: raw.beachId,
-        facebookUrl: raw.facebookUrl,
-        description: raw.description || raw.name,
-        priceRange: raw.priceRange,
-        contactInfo: raw.contactInfo,
-        checkInTime: raw.checkInTime,
-        checkOutTime: raw.checkOutTime,
-        maxGuests: raw.maxGuests ? Number(raw.maxGuests) : (null as never),
-        images: {
-          deleteMany: {},
-          create: allUrls.map((url, i) => ({ url, sortOrder: i })),
-        },
-      } as never,
-    })
+    await withUploadedFiles(
+      formData.getAll("newUploadedFiles"),
+      async (newLocalPaths) => {
+        const added = [...newRemoteUrls, ...newLocalPaths]
+        await prisma.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT id FROM "Accommodation" WHERE id = ${id} FOR UPDATE`
+          const current = await tx.accommodation.findUnique({
+            where: { id },
+            include: { images: true },
+          })
+          if (!current) throw new Error("Accommodation not found")
+          if (photoSnapshot(current.images) !== snapshot) {
+            throw new Error(
+              "Accommodation photos have changed. Reload the form and try again."
+            )
+          }
+          const firstSortOrder =
+            retained.reduce(
+              (max, image) => Math.max(max, image.sortOrder),
+              -1
+            ) + 1
+          await tx.accommodation.update({
+            where: { id },
+            data: {
+              name: raw.name,
+              slug: raw.slug,
+              beachId: raw.beachId,
+              facebookUrl: raw.facebookUrl,
+              description: raw.description || raw.name,
+              priceRange: raw.priceRange,
+              contactInfo: raw.contactInfo,
+              checkInTime: raw.checkInTime,
+              checkOutTime: raw.checkOutTime,
+              maxGuests: raw.maxGuests
+                ? Number(raw.maxGuests)
+                : (null as never),
+              images: {
+                ...(removedIds.length > 0
+                  ? { deleteMany: { id: { in: removedIds } } }
+                  : {}),
+                ...(added.length > 0
+                  ? {
+                      create: added.map((url, i) => ({
+                        url,
+                        sortOrder: firstSortOrder + i,
+                      })),
+                    }
+                  : {}),
+              },
+            } as never,
+          })
+        })
+      }
+    )
   } catch (e: unknown) {
     const err = e as { code?: string }
     if (err.code === "P2002") throw new Error("Slug already taken")
     throw e
   }
   revalidatePath("/admin/accommodations")
+  revalidatePath(`/admin/accommodations/${id}/room-types`)
+  revalidatePath(`/accommodations/${existing.slug}`)
   revalidatePath("/accommodations")
   revalidatePath("/")
-  revalidatePath(`/admin/accommodations/${id}/room-types`)
   redirect("/admin/accommodations")
 }
 
@@ -160,6 +201,7 @@ export default async function EditAccommodationPage({
         accommodation={accommodationData}
         beaches={beachOptions}
         initialImages={initialImages}
+        photoSnapshot={photoSnapshot(acc.images)}
         updateAccommodation={updateAccommodation}
       />
     </div>

@@ -1,10 +1,18 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { prisma } from "@/lib/prisma"
+import { getFavoriteIds } from "@/lib/favorites"
+import { ACCOMMODATION_FALLBACK_IMAGE, galleryImages } from "@/lib/images"
+import { ratingSummary } from "@/lib/rating"
 import { FavoriteButton } from "@/components/favorites/FavoriteButton"
-import { ReviewForm } from "@/components/reviews/ReviewForm"
+import { ReviewsHeader } from "@/components/reviews/ReviewsHeader"
+import { ReviewCard } from "@/components/reviews/ReviewCard"
+import { RatingSummary } from "@/components/reviews/RatingSummary"
+import { TravelerPhotos } from "@/components/reviews/TravelerPhotos"
 import { BookNowButton } from "@/components/booking/BookNowButton"
-import { SafeImage } from "@/components/ui/SafeImage"
+import { ImageCarousel } from "@/components/ui/ImageCarousel"
+import { PhotoGallery } from "@/components/ui/PhotoGallery"
+import { StarDots } from "@/components/ui/StarDots"
 
 export default async function AccommodationDetailPage({
   params,
@@ -16,68 +24,88 @@ export default async function AccommodationDetailPage({
     where: { slug },
     include: {
       beach: true,
-      roomTypes: true,
-      images: true,
+      roomTypes: {
+        include: { images: { orderBy: { sortOrder: "asc" } } },
+      },
+      images: { orderBy: { sortOrder: "asc" } },
       amenities: { include: { amenity: true } },
     },
   })
   if (!acc) notFound()
 
   // Show approved reviews publicly
-  const reviews = await prisma.review.findMany({
-    where: { accommodationId: acc.id, status: "APPROVED" },
-    include: { user: true },
-    orderBy: { createdAt: "desc" },
-    take: 10,
-  })
-
-  const primaryImage =
-    acc.images[0]?.url ||
-    "https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=1200&q=80"
+  const [reviews, favoriteIds] = await Promise.all([
+    prisma.review.findMany({
+      where: { accommodationId: acc.id, status: "APPROVED" },
+      include: { user: true },
+      orderBy: { createdAt: "desc" },
+    }),
+    getFavoriteIds(),
+  ])
+  const travelerPhotos = reviews.flatMap((r) => r.photos)
+  const rating = ratingSummary(reviews.map((r) => r.rating))
+  const gallery = galleryImages(
+    acc.images.map((i) => i.url),
+    ACCOMMODATION_FALLBACK_IMAGE
+  )
 
   return (
     <div className="flex min-h-screen flex-col bg-[#FAF8F5]">
-      {/* Hero Cover */}
-      <section className="relative h-[55vh] min-h-[400px] w-full overflow-hidden bg-slate-900">
-        <SafeImage
-          src={primaryImage}
-          alt={acc.name}
-          className="h-full w-full object-cover opacity-90"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#1C2A28] via-[#1C2A28]/40 to-transparent" />
-
-        <div className="absolute inset-x-0 bottom-0 z-10 mx-auto max-w-7xl px-4 pb-10 text-white sm:px-8">
+      {/* Header & Photo Gallery */}
+      <section className="border-b border-[#1C2A28]/10 bg-white">
+        <div className="mx-auto w-full max-w-7xl px-4 pt-8 pb-6 sm:px-8">
           <Link
             href={`/beaches/${acc.beach.slug}`}
-            className="mb-4 inline-flex items-center gap-1 text-xs font-semibold text-white/80 hover:text-white"
+            className="mb-4 inline-flex items-center gap-1 text-xs font-semibold text-[#5A6B68] hover:text-[#2D6A4F]"
           >
             ← Located at {acc.beach.name}
           </Link>
-          <span className="block text-xs font-bold tracking-widest text-[#E07A5F] uppercase">
-            {acc.beach.location}
-          </span>
-          <h1 className="mt-1 font-serif text-3xl font-bold text-white sm:text-5xl">
-            {acc.name}
-          </h1>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <span className="block text-xs font-bold tracking-widest text-[#E07A5F] uppercase">
+                {acc.beach.location}
+              </span>
+              <h1 className="mt-1 font-serif text-3xl font-bold text-[#1C2A28] sm:text-5xl">
+                {acc.name}
+              </h1>
 
-          <div className="mt-4 flex flex-wrap items-center gap-3 text-xs">
-            {acc.priceRange && (
-              <span className="rounded-full bg-[#2D6A4F] px-4 py-1.5 font-bold text-white shadow-sm">
-                {acc.priceRange}
-              </span>
-            )}
-            {acc.maxGuests && (
-              <span className="rounded-full border border-white/20 bg-white/20 px-3.5 py-1.5 font-semibold text-white backdrop-blur-md">
-                Up to {acc.maxGuests} Guests
-              </span>
-            )}
-            {acc.avgRating && (
-              <span className="rounded-full bg-[#E07A5F] px-3.5 py-1.5 font-bold text-white shadow-sm">
-                ⭐ {String(acc.avgRating)} / 5.0 ({acc.reviewCount} reviews)
-              </span>
-            )}
-            <FavoriteButton accommodationId={acc.id} />
+              <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
+                {rating ? (
+                  <span className="flex items-center gap-2 text-[#1C2A28]">
+                    <span className="font-bold">
+                      {rating.average.toFixed(1)}
+                    </span>
+                    <StarDots rating={rating.average} size="sm" />
+                    <a
+                      href="#reviews"
+                      className="font-semibold text-[#5A6B68] underline-offset-4 hover:underline"
+                    >
+                      ({rating.count}{" "}
+                      {rating.count === 1 ? "review" : "reviews"})
+                    </a>
+                  </span>
+                ) : null}
+                {acc.priceRange && (
+                  <span className="rounded-full bg-[#2D6A4F] px-4 py-1.5 font-bold text-white shadow-sm">
+                    {acc.priceRange}
+                  </span>
+                )}
+                {acc.maxGuests && (
+                  <span className="rounded-full border border-[#1C2A28]/10 bg-[#FAF8F5] px-3.5 py-1.5 font-semibold text-[#1C2A28]">
+                    Up to {acc.maxGuests} Guests
+                  </span>
+                )}
+              </div>
+            </div>
+            <FavoriteButton
+              accommodationId={acc.id}
+              initialFavorited={favoriteIds.accommodationIds.has(acc.id)}
+            />
           </div>
+        </div>
+
+        <div className="mx-auto w-full max-w-7xl px-4 pb-8 sm:px-8">
+          <PhotoGallery images={gallery} alt={acc.name} />
         </div>
       </section>
 
@@ -105,35 +133,56 @@ export default async function AccommodationDetailPage({
                 </p>
               ) : (
                 <div className="mt-4 grid gap-6 sm:grid-cols-2">
-                  {acc.roomTypes.map((r) => (
-                    <div
-                      key={r.id}
-                      className="rounded-2xl border border-[#1C2A28]/10 bg-white p-6 shadow-sm"
-                    >
-                      <h4 className="font-serif text-lg font-bold text-[#1C2A28]">
-                        {r.name}
-                      </h4>
-                      <p className="mt-2 text-xs leading-relaxed text-[#5A6B68]">
-                        {r.description ||
-                          "Air-conditioned guest room with resort access."}
-                      </p>
-                      <div className="mt-4 flex items-center justify-between border-t border-[#1C2A28]/10 pt-3 text-xs">
-                        <span className="font-bold text-[#2D6A4F]">
-                          ₱{String(r.price)} / night
-                        </span>
-                        {r.maxGuests && (
-                          <span className="text-[#5A6B68]">
-                            {r.maxGuests} Guests
-                          </span>
-                        )}
+                  {acc.roomTypes.map((r) => {
+                    const roomImages = Array.from(
+                      new Set([
+                        ...r.images.map((img) => img.url),
+                        ...(r.imageUrl ? [r.imageUrl] : []),
+                      ])
+                    )
+                    return (
+                      <div
+                        key={r.id}
+                        className="overflow-hidden rounded-2xl border border-[#1C2A28]/10 bg-white shadow-sm"
+                      >
+                        <ImageCarousel
+                          images={
+                            roomImages.length > 0 ? roomImages : [gallery[0]]
+                          }
+                          alt={r.name}
+                          heightClass="h-44"
+                          lightbox
+                        />
+                        <div className="p-6">
+                          <h4 className="font-serif text-lg font-bold text-[#1C2A28]">
+                            {r.name}
+                          </h4>
+                          <h5 className="mt-3 text-[10px] font-semibold tracking-wider text-[#5A6B68] uppercase">
+                            About the room
+                          </h5>
+                          <p className="mt-1 text-xs leading-relaxed text-[#5A6B68]">
+                            {r.description ||
+                              "Air-conditioned guest room with resort access."}
+                          </p>
+                          <div className="mt-4 flex items-center justify-between border-t border-[#1C2A28]/10 pt-3 text-xs">
+                            <span className="font-bold text-[#2D6A4F]">
+                              ₱{String(r.price)} / night
+                            </span>
+                            {r.maxGuests && (
+                              <span className="text-[#5A6B68]">
+                                {r.maxGuests} Guests
+                              </span>
+                            )}
+                          </div>
+                          {r.amenities && (
+                            <p className="mt-3 rounded-lg bg-[#FAF8F5] p-2 text-[11px] text-[#5A6B68]/80">
+                              ✨ {r.amenities}
+                            </p>
+                          )}
+                        </div>
                       </div>
-                      {r.amenities && (
-                        <p className="mt-3 rounded-lg bg-[#FAF8F5] p-2 text-[11px] text-[#5A6B68]/80">
-                          ✨ {r.amenities}
-                        </p>
-                      )}
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               )}
             </div>
@@ -208,41 +257,35 @@ export default async function AccommodationDetailPage({
       </section>
 
       {/* Guest Reviews */}
-      <section className="border-t border-[#1C2A28]/10 bg-white py-16">
+      <section
+        id="reviews"
+        className="scroll-mt-24 border-t border-[#1C2A28]/10 bg-white py-16"
+      >
         <div className="mx-auto max-w-7xl px-4 sm:px-8">
-          <h2 className="font-serif text-2xl font-bold text-[#1C2A28]">
-            Guest Reviews
-          </h2>
-          <div className="my-8 rounded-2xl border border-[#1C2A28]/10 bg-[#FAF8F5] p-6">
-            <ReviewForm accommodationId={acc.id} />
+          <ReviewsHeader
+            count={reviews.length}
+            writeHref={`/accommodations/${acc.slug}/review`}
+          />
+          <div className="mt-8 space-y-8">
+            <RatingSummary ratings={reviews.map((r) => r.rating)} />
+            <TravelerPhotos
+              photos={travelerPhotos}
+              reviewHref={`/accommodations/${acc.slug}/review`}
+            />
           </div>
-
-          {reviews.length === 0 ? (
-            <p className="text-xs text-[#5A6B68]">
-              No reviews written yet for {acc.name}.
-            </p>
-          ) : (
-            <div className="grid gap-4 md:grid-cols-2">
-              {reviews.map((r) => (
-                <div
-                  key={r.id}
-                  className="rounded-2xl border border-[#1C2A28]/10 bg-[#FAF8F5] p-6"
-                >
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-[#1C2A28]">
-                      {r.user.name || r.user.email}
-                    </span>
-                    <span className="font-bold text-amber-500">
-                      ⭐ {r.rating} / 5
-                    </span>
-                  </div>
-                  <p className="mt-3 text-xs leading-relaxed text-[#5A6B68]">
-                    {r.comment}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
+          <div id="reviews-list" className="mt-8 scroll-mt-24">
+            {reviews.length === 0 ? (
+              <p className="text-xs text-[#5A6B68]">
+                No reviews written yet for {acc.name}.
+              </p>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2">
+                {reviews.map((r) => (
+                  <ReviewCard key={r.id} review={r} />
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </section>
     </div>

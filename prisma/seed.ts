@@ -1,9 +1,20 @@
 import "dotenv/config"
+import { createHash } from "node:crypto"
 import { PrismaClient } from "@prisma/client"
 import { PrismaPg } from "@prisma/adapter-pg"
+import { resolveSeedUrl } from "../lib/seedEnv"
 
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! })
+const seedUrl = resolveSeedUrl(process.argv)
+const adapter = new PrismaPg({ connectionString: seedUrl })
 const prisma = new PrismaClient({ adapter })
+
+// Only these exact IDs prove ownership. Never claim older rows by matching content.
+function seedId(model: string, ...keys: string[]) {
+  const hash = createHash("sha256")
+    .update(JSON.stringify([model, ...keys]))
+    .digest("hex")
+  return `cseed${hash.slice(0, 24)}`
+}
 
 async function main() {
   console.log("Seeding SAMAALON with full Samal Island research content...")
@@ -26,11 +37,15 @@ async function main() {
 
   const amenitiesMap = new Map<string, string>()
   for (const item of amenityData) {
+    const id = seedId("amenity", item.name)
     const amenity = await prisma.amenity.upsert({
       where: { name: item.name },
-      update: { icon: item.icon },
-      create: { name: item.name, icon: item.icon },
+      update: {},
+      create: { id, name: item.name, icon: item.icon },
     })
+    if (amenity.id === id && amenity.icon !== item.icon) {
+      await prisma.amenity.update({ where: { id }, data: { icon: item.icon } })
+    }
     amenitiesMap.set(item.name, amenity.id)
   }
 
@@ -47,11 +62,18 @@ async function main() {
 
   const catMap = new Map<string, string>()
   for (const cat of categories) {
+    const id = seedId("blogCategory", cat.slug)
     const res = await prisma.blogCategory.upsert({
       where: { slug: cat.slug },
-      update: { name: cat.name },
-      create: { name: cat.name, slug: cat.slug },
+      update: {},
+      create: { id, name: cat.name, slug: cat.slug },
     })
+    if (res.id === id && res.name !== cat.name) {
+      await prisma.blogCategory.update({
+        where: { id },
+        data: { name: cat.name },
+      })
+    }
     catMap.set(cat.slug, res.id)
   }
 
@@ -603,48 +625,65 @@ async function main() {
   ]
 
   for (const b of beachesData) {
+    const beachId = seedId("beach", b.slug)
+    const beachData = {
+      name: b.name,
+      location: b.location,
+      description: b.description,
+      entranceFee: b.entranceFee,
+      openingHours: b.openingHours,
+      contactInfo: b.contactInfo,
+      latitude: b.latitude,
+      longitude: b.longitude,
+      googleMapsUrl: b.googleMapsUrl,
+    }
     const beach = await prisma.beach.upsert({
       where: { slug: b.slug },
-      update: {
-        name: b.name,
-        location: b.location,
-        description: b.description,
-        entranceFee: b.entranceFee,
-        openingHours: b.openingHours,
-        contactInfo: b.contactInfo,
-        latitude: b.latitude,
-        longitude: b.longitude,
-        googleMapsUrl: b.googleMapsUrl,
-        avgRating: b.avgRating,
-        reviewCount: b.reviewCount,
-      },
+      update: {},
       create: {
-        name: b.name,
+        id: beachId,
         slug: b.slug,
-        location: b.location,
-        description: b.description,
-        entranceFee: b.entranceFee,
-        openingHours: b.openingHours,
-        contactInfo: b.contactInfo,
-        latitude: b.latitude,
-        longitude: b.longitude,
-        googleMapsUrl: b.googleMapsUrl,
+        ...beachData,
         avgRating: b.avgRating,
         reviewCount: b.reviewCount,
       },
     })
+    if (beach.id !== beachId) continue
+    await prisma.beach.update({ where: { id: beachId }, data: beachData })
 
-    // Link beach images
+    // Link beach images (idempotent: reconcile by natural key beachId + url).
+    // No unique constraint exists on BeachImage, so match in memory.
+    // Never delete extras — admins may have added images outside the seed.
+    const existingImages = await prisma.beachImage.findMany({
+      where: { beachId: beach.id },
+    })
+    const existingImagesByUrl = new Map(
+      existingImages.map((img) => [img.url, img])
+    )
     for (let i = 0; i < b.images.length; i++) {
       const img = b.images[i]
-      await prisma.beachImage.create({
-        data: {
-          beachId: beach.id,
-          url: img.url,
-          alt: img.alt,
-          sortOrder: i,
-        },
-      })
+      const id = seedId("beachImage", beach.id, img.url)
+      const existing = existingImagesByUrl.get(img.url)
+      if (!existing) {
+        const created = await prisma.beachImage.create({
+          data: {
+            id,
+            beachId: beach.id,
+            url: img.url,
+            alt: img.alt,
+            sortOrder: i,
+          },
+        })
+        existingImagesByUrl.set(img.url, created)
+      } else if (
+        existing.id === id &&
+        (existing.alt !== img.alt || existing.sortOrder !== i)
+      ) {
+        await prisma.beachImage.update({
+          where: { id: existing.id },
+          data: { alt: img.alt, sortOrder: i },
+        })
+      }
     }
 
     // Link beach amenities
@@ -661,48 +700,71 @@ async function main() {
 
     // Link accommodations
     for (const acc of b.accommodations) {
+      const accommodationId = seedId("accommodation", acc.slug)
+      const accommodationData = {
+        name: acc.name,
+        description: acc.description,
+        priceRange: acc.priceRange,
+        facebookUrl: acc.facebookUrl,
+        contactInfo: acc.contactInfo,
+        checkInTime: acc.checkInTime,
+        checkOutTime: acc.checkOutTime,
+        maxGuests: acc.maxGuests,
+      }
       const createdAcc = await prisma.accommodation.upsert({
         where: { slug: acc.slug },
-        update: {
-          name: acc.name,
-          description: acc.description,
-          priceRange: acc.priceRange,
-          facebookUrl: acc.facebookUrl,
-          contactInfo: acc.contactInfo,
-          checkInTime: acc.checkInTime,
-          checkOutTime: acc.checkOutTime,
-          maxGuests: acc.maxGuests,
-          avgRating: acc.avgRating,
-          reviewCount: acc.reviewCount,
-        },
+        update: {},
         create: {
+          id: accommodationId,
           beachId: beach.id,
-          name: acc.name,
           slug: acc.slug,
-          description: acc.description,
-          priceRange: acc.priceRange,
-          facebookUrl: acc.facebookUrl,
-          contactInfo: acc.contactInfo,
-          checkInTime: acc.checkInTime,
-          checkOutTime: acc.checkOutTime,
-          maxGuests: acc.maxGuests,
+          ...accommodationData,
           avgRating: acc.avgRating,
           reviewCount: acc.reviewCount,
         },
       })
+      if (createdAcc.id !== accommodationId) continue
+      await prisma.accommodation.update({
+        where: { id: accommodationId },
+        data: accommodationData,
+      })
 
-      // Link room types
+      // Link room types (idempotent: reconcile by natural key accommodationId + name).
+      // No unique constraint exists on RoomType, so match in memory.
+      // Never delete extras — admins may have added room types outside the seed.
+      const existingRoomTypes = await prisma.roomType.findMany({
+        where: { accommodationId: createdAcc.id },
+      })
+      const existingRoomTypesByName = new Map(
+        existingRoomTypes.map((rt) => [rt.name, rt])
+      )
       for (const rt of acc.roomTypes) {
-        await prisma.roomType.create({
-          data: {
-            accommodationId: createdAcc.id,
-            name: rt.name,
-            description: rt.description,
-            price: rt.price,
-            maxGuests: rt.maxGuests,
-            amenities: rt.amenities,
-          },
-        })
+        const id = seedId("roomType", createdAcc.id, rt.name)
+        const existing = existingRoomTypesByName.get(rt.name)
+        if (!existing) {
+          const created = await prisma.roomType.create({
+            data: {
+              id,
+              accommodationId: createdAcc.id,
+              name: rt.name,
+              description: rt.description,
+              price: rt.price,
+              maxGuests: rt.maxGuests,
+              amenities: rt.amenities,
+            },
+          })
+          existingRoomTypesByName.set(rt.name, created)
+        } else if (existing.id === id) {
+          await prisma.roomType.update({
+            where: { id: existing.id },
+            data: {
+              description: rt.description,
+              price: rt.price,
+              maxGuests: rt.maxGuests,
+              amenities: rt.amenities,
+            },
+          })
+        }
       }
 
       // Link accommodation amenities
@@ -775,26 +837,22 @@ async function main() {
 
   for (const topic of blogTopics) {
     const catId = catMap.get(topic.categorySlug)
-    await prisma.blogPost.upsert({
+    const id = seedId("blogPost", topic.slug)
+    const data = {
+      title: topic.title,
+      content: topic.content,
+      featuredImage: topic.featuredImage,
+      categoryId: catId,
+      published: true,
+    }
+    const post = await prisma.blogPost.upsert({
       where: { slug: topic.slug },
-      update: {
-        title: topic.title,
-        content: topic.content,
-        featuredImage: topic.featuredImage,
-        categoryId: catId,
-        published: true,
-        publishedAt: new Date(),
-      },
-      create: {
-        title: topic.title,
-        slug: topic.slug,
-        content: topic.content,
-        featuredImage: topic.featuredImage,
-        categoryId: catId,
-        published: true,
-        publishedAt: new Date(),
-      },
+      update: {},
+      create: { id, slug: topic.slug, ...data, publishedAt: new Date() },
     })
+    if (post.id === id) {
+      await prisma.blogPost.update({ where: { id }, data })
+    }
   }
 
   console.log(
