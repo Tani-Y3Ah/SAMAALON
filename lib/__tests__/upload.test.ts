@@ -29,7 +29,7 @@ describe("Supabase uploads", () => {
 
   beforeEach(() => {
     process.env.SUPABASE_URL = "https://demo.supabase.co"
-    process.env.SUPABASE_SERVICE_ROLE_KEY = "service-key"
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "eyJ.service.key"
   })
 
   afterEach(() => {
@@ -51,12 +51,25 @@ describe("Supabase uploads", () => {
       expect.objectContaining({
         method: "POST",
         headers: expect.objectContaining({
-          apikey: "service-key",
-          Authorization: "Bearer service-key",
+          apikey: "eyJ.service.key",
+          Authorization: "Bearer eyJ.service.key",
           "Content-Type": "image/jpeg",
         }),
       })
     )
+  })
+
+  it("authenticates new sb_secret_ keys with the apikey header only", async () => {
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_test"
+    const fetchMock = mockSupabase()
+    vi.stubGlobal("fetch", fetchMock)
+    await saveUploadedFile(jpeg)
+    const headers = fetchMock.mock.calls[0][1]?.headers as Record<
+      string,
+      string
+    >
+    expect(headers.apikey).toBe("sb_secret_test")
+    expect(headers.Authorization).toBeUndefined()
   })
 
   it("stores review photos under the reviews prefix", async () => {
