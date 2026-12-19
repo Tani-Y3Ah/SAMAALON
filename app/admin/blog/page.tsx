@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { revalidatePath } from "next/cache"
+import { redirectWithNotice } from "@/lib/adminNotice"
 import Link from "next/link"
 import { auth } from "@/lib/auth"
 import { blogPostSchema } from "@/lib/validations/blog"
@@ -9,69 +10,96 @@ import { AdminSearchAutocomplete } from "@/components/admin/AdminSearchAutocompl
 
 async function createPost(formData: FormData) {
   "use server"
-  const session = await auth()
-  const authorId = (session?.user as unknown as { id?: string })?.id
-  const raw = {
-    title: String(formData.get("title") ?? ""),
-    slug: String(formData.get("slug") ?? ""),
-    content: String(formData.get("content") ?? ""),
-    categoryId: String(formData.get("categoryId") ?? "") || undefined,
-    featuredImage: String(formData.get("featuredImage") ?? "") || undefined,
-  }
-  const parsed = blogPostSchema.safeParse(raw)
-  if (!parsed.success) throw new Error(parsed.error.issues[0].message)
   try {
-    await prisma.blogPost.create({
-      data: {
-        title: parsed.data.title,
-        slug: parsed.data.slug,
-        content: parsed.data.content,
-        categoryId: parsed.data.categoryId || (null as never),
-        featuredImage: parsed.data.featuredImage || null,
-        authorId: authorId ?? (null as never),
-        published: true,
-        publishedAt: new Date(),
-      } as never,
-    })
-  } catch (e: unknown) {
-    const err = e as { code?: string }
-    if (err.code === "P2002") throw new Error("Slug already taken")
-    throw e
+    const session = await auth()
+    const authorId = (session?.user as unknown as { id?: string })?.id
+    const raw = {
+      title: String(formData.get("title") ?? ""),
+      slug: String(formData.get("slug") ?? ""),
+      content: String(formData.get("content") ?? ""),
+      categoryId: String(formData.get("categoryId") ?? "") || undefined,
+      featuredImage: String(formData.get("featuredImage") ?? "") || undefined,
+    }
+    const parsed = blogPostSchema.safeParse(raw)
+    if (!parsed.success) throw new Error(parsed.error.issues[0].message)
+    try {
+      await prisma.blogPost.create({
+        data: {
+          title: parsed.data.title,
+          slug: parsed.data.slug,
+          content: parsed.data.content,
+          categoryId: parsed.data.categoryId || (null as never),
+          featuredImage: parsed.data.featuredImage || null,
+          authorId: authorId ?? (null as never),
+          published: true,
+          publishedAt: new Date(),
+        } as never,
+      })
+    } catch (e: unknown) {
+      const err = e as { code?: string }
+      if (err.code === "P2002") throw new Error("Slug already taken")
+      throw e
+    }
+    revalidatePath("/admin/blog")
+    revalidatePath("/blog")
+    revalidatePath("/")
+  } catch (e) {
+    redirectWithNotice(
+      `/admin/blog`,
+      "error",
+      e instanceof Error ? e.message : "Failed to create post"
+    )
   }
-  revalidatePath("/admin/blog")
-  revalidatePath("/blog")
-  revalidatePath("/")
+  redirectWithNotice(`/admin/blog`, "notice", "Blog post created")
 }
 
 async function togglePublish(formData: FormData) {
   "use server"
-  const id = String(formData.get("id") ?? "")
-  if (!id) return
-  const post = await prisma.blogPost.findUnique({ where: { id } })
-  if (!post) return
-  await prisma.blogPost.update({
-    where: { id },
-    data: {
-      published: !post.published,
-      publishedAt: !post.published ? new Date() : (null as never),
-    },
-  })
-  revalidatePath("/admin/blog")
-  revalidatePath("/blog")
-  revalidatePath(`/blog/${post.slug}`)
-  revalidatePath("/")
+  try {
+    const id = String(formData.get("id") ?? "")
+    if (!id) return
+    const post = await prisma.blogPost.findUnique({ where: { id } })
+    if (!post) return
+    await prisma.blogPost.update({
+      where: { id },
+      data: {
+        published: !post.published,
+        publishedAt: !post.published ? new Date() : (null as never),
+      },
+    })
+    revalidatePath("/admin/blog")
+    revalidatePath("/blog")
+    revalidatePath(`/blog/${post.slug}`)
+    revalidatePath("/")
+  } catch (e) {
+    redirectWithNotice(
+      `/admin/blog`,
+      "error",
+      e instanceof Error ? e.message : "Failed to update post status"
+    )
+  }
+  redirectWithNotice(`/admin/blog`, "notice", "Post status updated")
 }
 
 async function deletePost(formData: FormData) {
   "use server"
-  const id = String(formData.get("id") ?? "")
-  if (!id) return
-  const post = await prisma.blogPost.findUnique({ where: { id } })
-  await prisma.blogPost.delete({ where: { id } })
-  revalidatePath("/admin/blog")
-  revalidatePath("/blog")
-  if (post) revalidatePath(`/blog/${post.slug}`)
-  revalidatePath("/")
+  try {
+    const id = String(formData.get("id") ?? "")
+    if (!id) return
+    const post = await prisma.blogPost.findUnique({ where: { id } })
+    await prisma.blogPost.delete({ where: { id } })
+    revalidatePath("/admin/blog")
+    revalidatePath("/blog")
+    if (post) revalidatePath(`/blog/${post.slug}`)
+    revalidatePath("/")
+  } catch (e) {
+    redirectWithNotice(
+      `/admin/blog`,
+      "error",
+      e instanceof Error ? e.message : "Failed to delete post"
+    )
+  }
+  redirectWithNotice(`/admin/blog`, "notice", "Blog post deleted")
 }
 
 export default async function AdminBlogPage({
@@ -85,7 +113,6 @@ export default async function AdminBlogPage({
   }>
 }) {
   const {
-    error,
     q: rawQ,
     categoryId: rawCategoryId,
     published: rawPublished,
@@ -137,11 +164,6 @@ export default async function AdminBlogPage({
           Manage Categories →
         </Link>
       </div>
-      {error ? (
-        <p className="mt-2 rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-          {decodeURIComponent(error)}
-        </p>
-      ) : null}
       <form
         action={createPost}
         className="mt-4 grid gap-2 rounded-lg border p-4"

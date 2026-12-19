@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { revalidatePath } from "next/cache"
-import { redirect } from "next/navigation"
+import { redirectWithNotice } from "@/lib/adminNotice"
 import { beachSchema } from "@/lib/validations/beach"
 import Link from "next/link"
 import { saveUploadedFile } from "@/lib/upload"
@@ -10,108 +10,117 @@ import { EditBeachForm } from "./EditBeachForm"
 async function updateBeach(formData: FormData) {
   "use server"
   const id = String(formData.get("id") ?? "")
-  const existing = await prisma.beach.findUnique({
-    where: { id },
-    include: { images: true },
-  })
-  if (!existing) throw new Error("Beach not found")
-
-  // --- kept ids from client (optimistic removal) ---
-  const keptIds = formData.getAll("keptImageIds") as string[]
-  const existingFiltered = keptIds.length
-    ? (existing.images as unknown as { id: string; url: string }[]).filter(
-        (img) => keptIds.includes(img.id)
-      )
-    : (existing.images as unknown as { id: string; url: string }[])
-  // If client sent no keptImageIds at all (JS disabled), keep all
-  const hasKeptInput = formData.has("keptImageIds")
-  const effectiveExisting = hasKeptInput
-    ? existingFiltered
-    : (existing.images as unknown as { id: string; url: string }[])
-  const existingUrls = effectiveExisting.map((i) => i.url)
-
-  // --- new remote URLs from textarea ---
-  const newUrlStr = String(formData.get("newRemoteUrls") ?? "").trim()
-  const rawRemoteUrls = newUrlStr
-    .split(",")
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0)
-  const newRemoteUrls: string[] = []
-  for (const s of rawRemoteUrls) {
-    const v = validateRemoteImageUrl(s)
-    if (!v.ok) throw new Error(v.error)
-    newRemoteUrls.push(v.url)
-  }
-
-  // --- uploaded files from <input type=file multiple> ---
-  const uploadedFiles = formData.getAll("newUploadedFiles") as File[]
-  const newLocalPaths: string[] = []
-  for (const f of uploadedFiles) {
-    if (!f || typeof (f as File).name !== "string" || (f as File).size === 0)
-      continue
-    try {
-      const path = await saveUploadedFile(f, { maxSize: 5 * 1024 * 1024 })
-      newLocalPaths.push(path)
-    } catch (e) {
-      console.error("Upload error:", e)
-    }
-  }
-
-  // --- build final image list: keep existing + add new ---
-  const allUrls = [...existingUrls, ...newRemoteUrls, ...newLocalPaths]
-
-  const raw = {
-    name: String(formData.get("name") ?? ""),
-    slug: String(formData.get("slug") ?? ""),
-    location: String(formData.get("location") ?? ""),
-    description: String(formData.get("description") ?? ""),
-    entranceFee: formData.get("entranceFee")
-      ? String(formData.get("entranceFee"))
-      : undefined,
-    openingHours: String(formData.get("openingHours") ?? "") || undefined,
-    contactInfo: String(formData.get("contactInfo") ?? "") || undefined,
-    latitude: formData.get("latitude")
-      ? String(formData.get("latitude"))
-      : undefined,
-    longitude: formData.get("longitude")
-      ? String(formData.get("longitude"))
-      : undefined,
-    googleMapsUrl: String(formData.get("googleMapsUrl") ?? "") || undefined,
-  }
-  const parsed = beachSchema.safeParse(raw)
-  if (!parsed.success) throw new Error(parsed.error.issues[0].message)
-  const d = parsed.data
-
+  const editPath = `/admin/beaches/${id}/edit`
   try {
-    await prisma.beach.update({
+    const existing = await prisma.beach.findUnique({
       where: { id },
-      data: {
-        name: d.name,
-        slug: d.slug,
-        location: d.location,
-        description: d.description,
-        entranceFee: d.entranceFee ?? (null as never),
-        openingHours: d.openingHours,
-        contactInfo: d.contactInfo,
-        latitude: d.latitude ?? (null as never),
-        longitude: d.longitude ?? (null as never),
-        googleMapsUrl: d.googleMapsUrl || null,
-        images: {
-          deleteMany: {},
-          create: allUrls.map((url, i) => ({ url, sortOrder: i })),
-        },
-      } as never,
+      include: { images: true },
     })
-  } catch (e: unknown) {
-    const err = e as { code?: string }
-    if (err.code === "P2002") throw new Error("Slug already taken")
-    throw e
+    if (!existing) throw new Error("Beach not found")
+
+    // --- kept ids from client (optimistic removal) ---
+    const keptIds = formData.getAll("keptImageIds") as string[]
+    const existingFiltered = keptIds.length
+      ? (existing.images as unknown as { id: string; url: string }[]).filter(
+          (img) => keptIds.includes(img.id)
+        )
+      : (existing.images as unknown as { id: string; url: string }[])
+    // If client sent no keptImageIds at all (JS disabled), keep all
+    const hasKeptInput = formData.has("keptImageIds")
+    const effectiveExisting = hasKeptInput
+      ? existingFiltered
+      : (existing.images as unknown as { id: string; url: string }[])
+    const existingUrls = effectiveExisting.map((i) => i.url)
+
+    // --- new remote URLs from textarea ---
+    const newUrlStr = String(formData.get("newRemoteUrls") ?? "").trim()
+    const rawRemoteUrls = newUrlStr
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0)
+    const newRemoteUrls: string[] = []
+    for (const s of rawRemoteUrls) {
+      const v = validateRemoteImageUrl(s)
+      if (!v.ok) throw new Error(v.error)
+      newRemoteUrls.push(v.url)
+    }
+
+    // --- uploaded files from <input type=file multiple> ---
+    const uploadedFiles = formData.getAll("newUploadedFiles") as File[]
+    const newLocalPaths: string[] = []
+    for (const f of uploadedFiles) {
+      if (!f || typeof (f as File).name !== "string" || (f as File).size === 0)
+        continue
+      try {
+        const path = await saveUploadedFile(f, { maxSize: 5 * 1024 * 1024 })
+        newLocalPaths.push(path)
+      } catch (e) {
+        console.error("Upload error:", e)
+      }
+    }
+
+    // --- build final image list: keep existing + add new ---
+    const allUrls = [...existingUrls, ...newRemoteUrls, ...newLocalPaths]
+
+    const raw = {
+      name: String(formData.get("name") ?? ""),
+      slug: String(formData.get("slug") ?? ""),
+      location: String(formData.get("location") ?? ""),
+      description: String(formData.get("description") ?? ""),
+      entranceFee: formData.get("entranceFee")
+        ? String(formData.get("entranceFee"))
+        : undefined,
+      openingHours: String(formData.get("openingHours") ?? "") || undefined,
+      contactInfo: String(formData.get("contactInfo") ?? "") || undefined,
+      latitude: formData.get("latitude")
+        ? String(formData.get("latitude"))
+        : undefined,
+      longitude: formData.get("longitude")
+        ? String(formData.get("longitude"))
+        : undefined,
+      googleMapsUrl: String(formData.get("googleMapsUrl") ?? "") || undefined,
+    }
+    const parsed = beachSchema.safeParse(raw)
+    if (!parsed.success) throw new Error(parsed.error.issues[0].message)
+    const d = parsed.data
+
+    try {
+      await prisma.beach.update({
+        where: { id },
+        data: {
+          name: d.name,
+          slug: d.slug,
+          location: d.location,
+          description: d.description,
+          entranceFee: d.entranceFee ?? (null as never),
+          openingHours: d.openingHours,
+          contactInfo: d.contactInfo,
+          latitude: d.latitude ?? (null as never),
+          longitude: d.longitude ?? (null as never),
+          googleMapsUrl: d.googleMapsUrl || null,
+          images: {
+            deleteMany: {},
+            create: allUrls.map((url, i) => ({ url, sortOrder: i })),
+          },
+        } as never,
+      })
+    } catch (e: unknown) {
+      const err = e as { code?: string }
+      if (err.code === "P2002") throw new Error("Slug already taken")
+      throw e
+    }
+    revalidatePath("/admin/beaches")
+    revalidatePath("/beaches")
+    revalidatePath("/")
+    revalidatePath(`/beaches/${d.slug}`)
+  } catch (e) {
+    redirectWithNotice(
+      `${editPath}`,
+      "error",
+      e instanceof Error ? e.message : "Failed to update beach"
+    )
   }
-  revalidatePath("/admin/beaches")
-  revalidatePath("/beaches")
-  revalidatePath("/")
-  revalidatePath(`/beaches/${d.slug}`)
-  redirect("/admin/beaches")
+  redirectWithNotice(`/admin/beaches`, "notice", "Beach updated")
 }
 
 export default async function EditBeachPage({

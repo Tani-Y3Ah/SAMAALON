@@ -2,6 +2,8 @@ import { auth } from "@/lib/auth"
 import { redirect } from "next/navigation"
 import Link from "next/link"
 import { ArrowLeft, LockKeyhole } from "lucide-react"
+import { Suspense } from "react"
+import { AdminToast } from "@/components/admin/AdminToast"
 
 export default async function AdminLayout({
   children,
@@ -137,6 +139,9 @@ export default async function AdminLayout({
           {children}
         </main>
       </div>
+      <Suspense>
+        <AdminToast />
+      </Suspense>
     </div>
   )
 }

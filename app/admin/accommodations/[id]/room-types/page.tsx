@@ -1,29 +1,43 @@
 import { prisma } from "@/lib/prisma"
 import { revalidatePath } from "next/cache"
+import { redirectWithNotice } from "@/lib/adminNotice"
 import Link from "next/link"
 import { roomTypeSchema } from "@/lib/validations/roomType"
 
 async function createRoomType(formData: FormData) {
   "use server"
   const accommodationId = String(formData.get("accommodationId") ?? "")
-  const raw = {
-    name: String(formData.get("name") ?? ""),
-    description: String(formData.get("description") ?? "") || undefined,
-    price: String(formData.get("price") ?? ""),
-    maxGuests: String(formData.get("maxGuests") ?? "") || undefined,
-    amenities: String(formData.get("amenities") ?? "") || undefined,
-    accommodationId,
-  }
-  const parsed = roomTypeSchema.safeParse(raw)
-  if (!parsed.success) throw new Error(parsed.error.issues[0].message)
   try {
-    await prisma.roomType.create({ data: parsed.data as never })
-  } catch (e: unknown) {
-    throw e
+    const raw = {
+      name: String(formData.get("name") ?? ""),
+      description: String(formData.get("description") ?? "") || undefined,
+      price: String(formData.get("price") ?? ""),
+      maxGuests: String(formData.get("maxGuests") ?? "") || undefined,
+      amenities: String(formData.get("amenities") ?? "") || undefined,
+      accommodationId,
+    }
+    const parsed = roomTypeSchema.safeParse(raw)
+    if (!parsed.success) throw new Error(parsed.error.issues[0].message)
+    try {
+      await prisma.roomType.create({ data: parsed.data as never })
+    } catch (e: unknown) {
+      throw e
+    }
+    revalidatePath(`/admin/accommodations/${accommodationId}/room-types`)
+    revalidatePath(`/accommodations`)
+    revalidatePath("/")
+  } catch (e) {
+    redirectWithNotice(
+      `/admin/accommodations/${accommodationId}/room-types`,
+      "error",
+      e instanceof Error ? e.message : "Failed to create room type"
+    )
   }
-  revalidatePath(`/admin/accommodations/${accommodationId}/room-types`)
-  revalidatePath(`/accommodations`)
-  revalidatePath("/")
+  redirectWithNotice(
+    `/admin/accommodations/${accommodationId}/room-types`,
+    "notice",
+    "Room type created"
+  )
 }
 
 async function deleteRoomType(formData: FormData) {
@@ -31,8 +45,21 @@ async function deleteRoomType(formData: FormData) {
   const id = String(formData.get("id") ?? "")
   const accommodationId = String(formData.get("accommodationId") ?? "")
   if (!id) return
-  await prisma.roomType.delete({ where: { id } })
-  revalidatePath(`/admin/accommodations/${accommodationId}/room-types`)
+  try {
+    await prisma.roomType.delete({ where: { id } })
+    revalidatePath(`/admin/accommodations/${accommodationId}/room-types`)
+  } catch (e) {
+    redirectWithNotice(
+      `/admin/accommodations/${accommodationId}/room-types`,
+      "error",
+      e instanceof Error ? e.message : "Failed to delete room type"
+    )
+  }
+  redirectWithNotice(
+    `/admin/accommodations/${accommodationId}/room-types`,
+    "notice",
+    "Room type deleted"
+  )
 }
 
 export default async function RoomTypesPage({

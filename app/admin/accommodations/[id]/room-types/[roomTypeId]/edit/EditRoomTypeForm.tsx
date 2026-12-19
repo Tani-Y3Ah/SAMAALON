@@ -1,7 +1,8 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useState } from "react"
 import { validateRemoteImageUrl } from "@/lib/imageUrl"
+import { ImageUploadField } from "@/components/admin/ImageUploadField"
 
 type RoomTypeData = {
   id: string
@@ -73,7 +74,6 @@ export function EditRoomTypeForm({
 }: Props) {
   const [images, setImages] = useState<ImageData[]>(initialImages)
   const [newRemoteInput, setNewRemoteInput] = useState("")
-  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const remoteEntries = newRemoteInput
     .split(",")
@@ -195,27 +195,7 @@ export function EditRoomTypeForm({
       </div>
 
       {/* --- Add new images: local upload --- */}
-      <div className="mt-3">
-        <h3 className="mb-1 text-xs font-medium">Or upload new files</h3>
-        <input
-          ref={fileInputRef}
-          name="newUploadedFiles"
-          type="file"
-          multiple
-          accept="image/*,image/apng,image/svg+xml"
-          className="hidden"
-        />
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          className="hover:bg-muted rounded border px-3 py-2 text-xs transition-colors"
-        >
-          Browse Files
-        </button>
-        <p className="text-muted-foreground mt-1 text-xs">
-          Allowed: JPEG, PNG, WebP. Max 5MB per file.
-        </p>
-      </div>
+      <ImageUploadField name="newUploadedFiles" />
 
       <button
         type="submit"

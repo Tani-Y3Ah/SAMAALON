@@ -1,33 +1,52 @@
 import { prisma } from "@/lib/prisma"
 import { revalidatePath } from "next/cache"
+import { redirectWithNotice } from "@/lib/adminNotice"
 import { blogCategorySchema } from "@/lib/validations/blog"
 
 async function createCategory(formData: FormData) {
   "use server"
-  const raw = {
-    name: String(formData.get("name") ?? ""),
-    slug: String(formData.get("slug") ?? ""),
-  }
-  const parsed = blogCategorySchema.safeParse(raw)
-  if (!parsed.success) throw new Error(parsed.error.issues[0].message)
   try {
-    await prisma.blogCategory.create({ data: parsed.data })
-  } catch (e: unknown) {
-    const err = e as { code?: string }
-    if (err.code === "P2002") throw new Error("Slug already taken")
-    throw e
+    const raw = {
+      name: String(formData.get("name") ?? ""),
+      slug: String(formData.get("slug") ?? ""),
+    }
+    const parsed = blogCategorySchema.safeParse(raw)
+    if (!parsed.success) throw new Error(parsed.error.issues[0].message)
+    try {
+      await prisma.blogCategory.create({ data: parsed.data })
+    } catch (e: unknown) {
+      const err = e as { code?: string }
+      if (err.code === "P2002") throw new Error("Slug already taken")
+      throw e
+    }
+    revalidatePath("/admin/blog/categories")
+    revalidatePath("/admin/blog")
+  } catch (e) {
+    redirectWithNotice(
+      `/admin/blog/categories`,
+      "error",
+      e instanceof Error ? e.message : "Failed to create category"
+    )
   }
-  revalidatePath("/admin/blog/categories")
-  revalidatePath("/admin/blog")
+  redirectWithNotice(`/admin/blog/categories`, "notice", "Category created")
 }
 
 async function deleteCategory(formData: FormData) {
   "use server"
-  const id = String(formData.get("id") ?? "")
-  if (!id) return
-  await prisma.blogCategory.delete({ where: { id } })
-  revalidatePath("/admin/blog/categories")
-  revalidatePath("/admin/blog")
+  try {
+    const id = String(formData.get("id") ?? "")
+    if (!id) return
+    await prisma.blogCategory.delete({ where: { id } })
+    revalidatePath("/admin/blog/categories")
+    revalidatePath("/admin/blog")
+  } catch (e) {
+    redirectWithNotice(
+      `/admin/blog/categories`,
+      "error",
+      e instanceof Error ? e.message : "Failed to delete category"
+    )
+  }
+  redirectWithNotice(`/admin/blog/categories`, "notice", "Category deleted")
 }
 
 export default async function BlogCategoriesPage() {
