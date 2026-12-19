@@ -39,7 +39,7 @@ export function AdminToast() {
     <div
       key={key}
       role={error ? "alert" : "status"}
-      className="fixed top-4 right-4 z-50 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border bg-white shadow-lg"
+      className="fixed right-4 bottom-4 z-50 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border bg-white shadow-lg"
     >
       <div className="flex items-start gap-3 p-4">
         {error ? (
