@@ -5,6 +5,7 @@ import Link from "next/link"
 import { saveUploadedFile } from "@/lib/upload"
 import { blogPostSchema } from "@/lib/validations/blog"
 import { ImageUploadField } from "@/components/admin/ImageUploadField"
+import { SubmitButton } from "@/components/admin/SubmitButton"
 
 async function updatePost(formData: FormData) {
   "use server"
@@ -142,12 +143,7 @@ export default async function EditBlogPage({
         />
         {/* File upload: hidden input + preview */}
         <ImageUploadField name="newUploadedFile" multiple={false} />
-        <button
-          type="submit"
-          className="bg-primary text-primary-foreground rounded px-3 py-2 text-sm"
-        >
-          Save Changes
-        </button>
+        <SubmitButton />
       </form>
     </div>
   )

@@ -6,19 +6,13 @@ import Link from "next/link"
 import { roomTypeSchema } from "@/lib/validations/roomType"
 import { withUploadedFiles } from "@/lib/upload"
 import { validateRemoteImageUrl } from "@/lib/imageUrl"
+import {
+  parseKeptImageIds,
+  parsePhotoSnapshot,
+  photoSnapshot,
+  planPhotoChanges,
+} from "@/lib/photoChanges"
 import { EditRoomTypeForm } from "./EditRoomTypeForm"
-
-function photoSnapshot(room: {
-  images: { id: string; url: string }[]
-  imageUrl: string | null
-}) {
-  const entries = room.images
-    .map(({ id, url }) => [id, url])
-    .sort(([a], [b]) => a.localeCompare(b))
-  return JSON.stringify(
-    entries.length > 0 || !room.imageUrl ? entries : [["legacy", room.imageUrl]]
-  )
-}
 
 async function updateRoomType(formData: FormData) {
   "use server"
@@ -36,24 +30,17 @@ async function updateRoomType(formData: FormData) {
     if (!existing || existing.accommodationId !== accommodationId)
       throw new Error("Room type not found")
 
-    const submittedSnapshot = formData.get("photoSnapshot")
-    const keptIds = formData.getAll("keptImageIds")
-    const snapshot = photoSnapshot(existing)
-    const legacy = existing.images.length === 0 ? existing.imageUrl : null
-    const currentIds = new Set(existing.images.map(({ id }) => id))
-    if (legacy) currentIds.add("legacy")
-    if (
-      (submittedSnapshot !== null && submittedSnapshot !== snapshot) ||
-      keptIds.some((id) => typeof id !== "string" || !currentIds.has(id)) ||
-      (submittedSnapshot === null && keptIds.includes("legacy"))
-    ) {
-      throw new Error(
-        "Room photos have changed. Reload the form and try again."
-      )
-    }
-    const kept = submittedSnapshot === null ? currentIds : new Set(keptIds)
-    const retained = existing.images.filter(({ id }) => kept.has(id))
-    const keptLegacy = kept.has("legacy") ? legacy : null
+    const loadedSnapshot = parsePhotoSnapshot(formData.get("photoSnapshot"))
+    const loadedIds = new Set(loadedSnapshot?.keys() ?? [])
+    const keptIds = loadedSnapshot
+      ? parseKeptImageIds(formData.getAll("keptImageIds"))
+      : null
+    const legacyUrl = existing.images.length === 0 ? existing.imageUrl : null
+    const keptLegacy = loadedSnapshot
+      ? Boolean(legacyUrl) &&
+        loadedSnapshot.has("legacy") &&
+        Boolean(keptIds?.has("legacy"))
+      : Boolean(legacyUrl)
 
     const rawRemoteUrls = String(formData.get("newRemoteUrls") ?? "")
       .split(",")
@@ -81,21 +68,20 @@ async function updateRoomType(formData: FormData) {
       formData.getAll("newUploadedFiles"),
       async (localUrls) => {
         const added = [...newRemoteUrls, ...localUrls]
-        if (keptLegacy && added.length > 0) added.unshift(keptLegacy)
-        const firstSortOrder =
-          retained.reduce((max, image) => Math.max(max, image.sortOrder), -1) +
-          1
+        if (keptLegacy && legacyUrl && added.length > 0)
+          added.unshift(legacyUrl)
         await prisma.$transaction(
           async (tx) => {
             const current = await tx.roomType.findUnique({
               where: { id: roomTypeId },
-              select: { images: true, imageUrl: true },
+              select: { images: true },
             })
-            if (!current || photoSnapshot(current) !== snapshot) {
-              throw new Error(
-                "Room photos have changed. Reload the form and try again."
-              )
-            }
+            if (!current) throw new Error("Room type not found")
+            const { removedIds, retained, firstSortOrder } = planPhotoChanges({
+              loadedIds,
+              keptIds,
+              currentImages: current.images,
+            })
             await tx.roomType.update({
               where: { id: roomTypeId },
               data: {
@@ -104,19 +90,22 @@ async function updateRoomType(formData: FormData) {
                 price: d.price,
                 maxGuests: d.maxGuests ?? null,
                 amenities: d.amenities ?? null,
-                imageUrl: retained[0]?.url ?? keptLegacy ?? added[0] ?? null,
+                imageUrl:
+                  retained[0]?.url ??
+                  added[0] ??
+                  (keptLegacy ? legacyUrl : null),
                 images: {
-                  deleteMany: {
-                    id: {
-                      in: existing.images
-                        .filter(({ id }) => !kept.has(id))
-                        .map(({ id }) => id),
-                    },
-                  },
-                  create: added.map((url, i) => ({
-                    url,
-                    sortOrder: firstSortOrder + i,
-                  })),
+                  ...(removedIds.length > 0
+                    ? { deleteMany: { id: { in: removedIds } } }
+                    : {}),
+                  ...(added.length > 0
+                    ? {
+                        create: added.map((url, i) => ({
+                          url,
+                          sortOrder: firstSortOrder + i,
+                        })),
+                      }
+                    : {}),
                 },
               },
             })
@@ -188,6 +177,8 @@ export default async function EditRoomTypePage({
           ]
         : []
 
+  const snapshot = photoSnapshot(roomType.images, roomType.imageUrl)
+
   return (
     <div>
       <Link
@@ -200,10 +191,11 @@ export default async function EditRoomTypePage({
         Edit Room Type: {roomType.name} — {acc.name}
       </h1>
       <EditRoomTypeForm
+        key={snapshot}
         accommodationId={accommodationId}
         roomType={roomTypeData}
         initialImages={initialImages}
-        photoSnapshot={photoSnapshot(roomType)}
+        photoSnapshot={snapshot}
         updateRoomType={updateRoomType}
       />
     </div>

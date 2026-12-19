@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { validateRemoteImageUrl } from "@/lib/imageUrl"
 import { ImageUploadField } from "@/components/admin/ImageUploadField"
+import { SubmitButton } from "@/components/admin/SubmitButton"
 
 type RoomTypeData = {
   id: string
@@ -197,12 +198,7 @@ export function EditRoomTypeForm({
       {/* --- Add new images: local upload --- */}
       <ImageUploadField name="newUploadedFiles" />
 
-      <button
-        type="submit"
-        className="bg-primary text-primary-foreground mt-2 rounded px-3 py-2 text-sm"
-      >
-        Save Changes
-      </button>
+      <SubmitButton className="mt-2" />
     </form>
   )
 }

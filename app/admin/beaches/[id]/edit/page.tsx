@@ -3,8 +3,9 @@ import { revalidatePath } from "next/cache"
 import { redirectWithNotice } from "@/lib/adminNotice"
 import { beachSchema } from "@/lib/validations/beach"
 import Link from "next/link"
-import { saveUploadedFile } from "@/lib/upload"
+import { withUploadedFiles } from "@/lib/upload"
 import { validateRemoteImageUrl } from "@/lib/imageUrl"
+import { photoSnapshot } from "@/lib/photoChanges"
 import { EditBeachForm } from "./EditBeachForm"
 
 async function updateBeach(formData: FormData) {
@@ -45,23 +46,6 @@ async function updateBeach(formData: FormData) {
       newRemoteUrls.push(v.url)
     }
 
-    // --- uploaded files from <input type=file multiple> ---
-    const uploadedFiles = formData.getAll("newUploadedFiles") as File[]
-    const newLocalPaths: string[] = []
-    for (const f of uploadedFiles) {
-      if (!f || typeof (f as File).name !== "string" || (f as File).size === 0)
-        continue
-      try {
-        const path = await saveUploadedFile(f, { maxSize: 5 * 1024 * 1024 })
-        newLocalPaths.push(path)
-      } catch (e) {
-        console.error("Upload error:", e)
-      }
-    }
-
-    // --- build final image list: keep existing + add new ---
-    const allUrls = [...existingUrls, ...newRemoteUrls, ...newLocalPaths]
-
     const raw = {
       name: String(formData.get("name") ?? ""),
       slug: String(formData.get("slug") ?? ""),
@@ -84,31 +68,38 @@ async function updateBeach(formData: FormData) {
     if (!parsed.success) throw new Error(parsed.error.issues[0].message)
     const d = parsed.data
 
-    try {
-      await prisma.beach.update({
-        where: { id },
-        data: {
-          name: d.name,
-          slug: d.slug,
-          location: d.location,
-          description: d.description,
-          entranceFee: d.entranceFee ?? (null as never),
-          openingHours: d.openingHours,
-          contactInfo: d.contactInfo,
-          latitude: d.latitude ?? (null as never),
-          longitude: d.longitude ?? (null as never),
-          googleMapsUrl: d.googleMapsUrl || null,
-          images: {
-            deleteMany: {},
-            create: allUrls.map((url, i) => ({ url, sortOrder: i })),
-          },
-        } as never,
-      })
-    } catch (e: unknown) {
-      const err = e as { code?: string }
-      if (err.code === "P2002") throw new Error("Slug already taken")
-      throw e
-    }
+    await withUploadedFiles(
+      formData.getAll("newUploadedFiles"),
+      async (newLocalPaths) => {
+        // --- build final image list: keep existing + add new ---
+        const allUrls = [...existingUrls, ...newRemoteUrls, ...newLocalPaths]
+        try {
+          await prisma.beach.update({
+            where: { id },
+            data: {
+              name: d.name,
+              slug: d.slug,
+              location: d.location,
+              description: d.description,
+              entranceFee: d.entranceFee ?? (null as never),
+              openingHours: d.openingHours,
+              contactInfo: d.contactInfo,
+              latitude: d.latitude ?? (null as never),
+              longitude: d.longitude ?? (null as never),
+              googleMapsUrl: d.googleMapsUrl || null,
+              images: {
+                deleteMany: {},
+                create: allUrls.map((url, i) => ({ url, sortOrder: i })),
+              },
+            } as never,
+          })
+        } catch (e: unknown) {
+          const err = e as { code?: string }
+          if (err.code === "P2002") throw new Error("Slug already taken")
+          throw e
+        }
+      }
+    )
     revalidatePath("/admin/beaches")
     revalidatePath("/beaches")
     revalidatePath("/")
@@ -157,6 +148,8 @@ export default async function EditBeachPage({
     isLocal: img.url.startsWith("/uploads/"),
   }))
 
+  const snapshot = photoSnapshot(initialImages)
+
   return (
     <div>
       <Link
@@ -167,6 +160,7 @@ export default async function EditBeachPage({
       </Link>
       <h1 className="mt-2 text-xl font-bold">Edit Beach: {beach.name}</h1>
       <EditBeachForm
+        key={snapshot}
         beach={beachData}
         initialImages={initialImages}
         updateBeach={updateBeach}

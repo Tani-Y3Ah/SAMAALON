@@ -4,15 +4,13 @@ import { redirectWithNotice } from "@/lib/adminNotice"
 import Link from "next/link"
 import { withUploadedFiles } from "@/lib/upload"
 import { validateRemoteImageUrl } from "@/lib/imageUrl"
+import {
+  parseKeptImageIds,
+  parsePhotoSnapshot,
+  photoSnapshot,
+  planPhotoChanges,
+} from "@/lib/photoChanges"
 import { EditAccommodationForm } from "./EditAccommodationForm"
-
-function photoSnapshot(images: { id: string; url: string }[]) {
-  return JSON.stringify(
-    images
-      .map(({ id, url }) => [id, url])
-      .sort(([a], [b]) => a.localeCompare(b))
-  )
-}
 
 async function updateAccommodation(formData: FormData) {
   "use server"
@@ -25,26 +23,11 @@ async function updateAccommodation(formData: FormData) {
     })
     if (!existing) throw new Error("Accommodation not found")
 
-    const snapshot = photoSnapshot(existing.images)
-    const submittedSnapshot = formData.get("photoSnapshot")
-    const keptIds = formData.getAll("keptImageIds")
-    const keptIdSet = new Set(keptIds)
-    if (
-      submittedSnapshot !== snapshot ||
-      keptIds.some(
-        (kept) =>
-          typeof kept !== "string" ||
-          !existing.images.some((img) => img.id === kept)
-      )
-    ) {
-      throw new Error(
-        "Accommodation photos have changed. Reload the form and try again."
-      )
-    }
-    const retained = existing.images.filter((img) => keptIdSet.has(img.id))
-    const removedIds = existing.images
-      .filter((img) => !keptIdSet.has(img.id))
-      .map((img) => img.id)
+    const loadedSnapshot = parsePhotoSnapshot(formData.get("photoSnapshot"))
+    const loadedIds = new Set(loadedSnapshot?.keys() ?? [])
+    const keptIds = loadedSnapshot
+      ? parseKeptImageIds(formData.getAll("keptImageIds"))
+      : null
 
     const newUrlStr = String(formData.get("newRemoteUrls") ?? "").trim()
     const rawRemoteUrls = newUrlStr
@@ -96,16 +79,11 @@ async function updateAccommodation(formData: FormData) {
               include: { images: true },
             })
             if (!current) throw new Error("Accommodation not found")
-            if (photoSnapshot(current.images) !== snapshot) {
-              throw new Error(
-                "Accommodation photos have changed. Reload the form and try again."
-              )
-            }
-            const firstSortOrder =
-              retained.reduce(
-                (max, image) => Math.max(max, image.sortOrder),
-                -1
-              ) + 1
+            const { removedIds, firstSortOrder } = planPhotoChanges({
+              loadedIds,
+              keptIds,
+              currentImages: current.images,
+            })
             await tx.accommodation.update({
               where: { id },
               data: {
@@ -197,6 +175,8 @@ export default async function EditAccommodationPage({
     isLocal: img.url.startsWith("/uploads/"),
   }))
 
+  const snapshot = photoSnapshot(acc.images)
+
   return (
     <div>
       <Link
@@ -207,10 +187,11 @@ export default async function EditAccommodationPage({
       </Link>
       <h1 className="mt-2 text-xl font-bold">Edit Accommodation: {acc.name}</h1>
       <EditAccommodationForm
+        key={snapshot}
         accommodation={accommodationData}
         beaches={beachOptions}
         initialImages={initialImages}
-        photoSnapshot={photoSnapshot(acc.images)}
+        photoSnapshot={snapshot}
         updateAccommodation={updateAccommodation}
       />
     </div>
