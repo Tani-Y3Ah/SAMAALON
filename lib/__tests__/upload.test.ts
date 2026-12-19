@@ -1,13 +1,27 @@
 // @vitest-environment node
-import { mkdtemp, readdir, rm } from "node:fs/promises"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { saveUploadedFile, withUploadedFiles } from "../upload"
 
-describe("local uploads", () => {
-  const originalDir = process.cwd()
-  let dir: string
+const originalEnv = { ...process.env }
+
+function mockCloudinary() {
+  let counter = 0
+  return vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    void init
+    if (String(url).endsWith("/upload")) {
+      counter += 1
+      return new Response(
+        JSON.stringify({
+          secure_url: `https://res.cloudinary.com/demo/image/upload/v1/photo-${counter}.jpg`,
+        }),
+        { status: 200 }
+      )
+    }
+    return new Response(JSON.stringify({ result: "ok" }), { status: 200 })
+  })
+}
+
+describe("Cloudinary uploads", () => {
   const jpeg = new File(
     [new Uint8Array([0xff, 0xd8, 0xff, 0xe0])],
     "photo.other",
@@ -17,18 +31,27 @@ describe("local uploads", () => {
     type: "image/jpeg",
   })
 
-  beforeEach(async () => {
-    dir = await mkdtemp(join(tmpdir(), "samaalon-uploads-"))
-    process.chdir(dir)
+  beforeEach(() => {
+    process.env.CLOUDINARY_CLOUD_NAME = "demo"
+    process.env.CLOUDINARY_API_KEY = "key"
+    process.env.CLOUDINARY_API_SECRET = "secret"
   })
 
-  afterEach(async () => {
-    process.chdir(originalDir)
-    await rm(dir, { recursive: true, force: true })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    process.env = { ...originalEnv }
   })
 
-  it("chooses the extension from the accepted MIME type", async () => {
-    expect(await saveUploadedFile(jpeg)).toMatch(/^\/uploads\/.+\.jpg$/)
+  it("uploads a validated image and returns the Cloudinary URL", async () => {
+    const fetchMock = mockCloudinary()
+    vi.stubGlobal("fetch", fetchMock)
+    expect(await saveUploadedFile(jpeg)).toMatch(
+      /^https:\/\/res\.cloudinary\.com\/demo\/image\/upload\/.+\.jpg$/
+    )
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.cloudinary.com/v1_1/demo/image/upload",
+      expect.objectContaining({ method: "POST" })
+    )
   })
 
   it("rejects MIME types outside the supplied allowlist", async () => {
@@ -37,27 +60,41 @@ describe("local uploads", () => {
     ).rejects.toThrow("Invalid file type")
   })
 
-  it("validates a batch before writing any files", async () => {
+  it("validates a batch before uploading any files", async () => {
+    const fetchMock = mockCloudinary()
+    vi.stubGlobal("fetch", fetchMock)
     const save = vi.fn()
     await expect(withUploadedFiles([jpeg, invalid], save)).rejects.toThrow(
       "File content"
     )
     expect(save).not.toHaveBeenCalled()
-    expect(await readdir(dir)).toEqual([])
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it("removes new files if persistence fails and preserves the original error", async () => {
+  it("removes uploaded images if persistence fails and preserves the original error", async () => {
+    const fetchMock = mockCloudinary()
+    vi.stubGlobal("fetch", fetchMock)
     const existing = await saveUploadedFile(jpeg)
     const error = new Error("Database unavailable")
     await expect(
       withUploadedFiles([jpeg, jpeg], async (urls) => {
         expect(urls).toHaveLength(2)
-        expect(await readdir("public/uploads")).toHaveLength(3)
         throw error
       })
     ).rejects.toBe(error)
-    expect(await readdir("public/uploads")).toEqual([
-      existing.split("/").at(-1),
-    ])
+    const destroyCalls = fetchMock.mock.calls.filter(([url]) =>
+      String(url).endsWith("/destroy")
+    )
+    expect(destroyCalls).toHaveLength(2)
+    const body = destroyCalls[0][1]?.body as FormData
+    expect(String(body.get("public_id"))).toMatch(/^samaalon\/uploads\//)
+    expect(existing).toMatch(/^https:\/\/res\.cloudinary\.com\//)
+  })
+
+  it("fails clearly when Cloudinary is not configured", async () => {
+    delete process.env.CLOUDINARY_CLOUD_NAME
+    await expect(saveUploadedFile(jpeg)).rejects.toThrow(
+      "Cloudinary is not configured"
+    )
   })
 })
