@@ -16,7 +16,8 @@ function credentials(): Credentials {
 function authHeaders({ key }: Credentials, contentType?: string) {
   return {
     apikey: key,
-    Authorization: `Bearer ${key}`,
+    // New sb_secret_ keys authenticate via apikey; only legacy JWT keys need Bearer auth.
+    ...(key.startsWith("eyJ") ? { Authorization: `Bearer ${key}` } : {}),
     ...(contentType ? { "Content-Type": contentType } : {}),
   }
 }
