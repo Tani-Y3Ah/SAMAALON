@@ -1,4 +1,4 @@
-import { uploadCloudinaryImage } from "@/lib/cloudinaryUpload"
+import { uploadStorageImage } from "@/lib/supabaseStorage"
 
 const formats = {
   "image/jpeg": {
@@ -54,14 +54,21 @@ export async function cleanUpUploads(cleanups: (() => Promise<void>)[]) {
   }
 }
 
-export async function writeValidatedUpload(prepared: {
-  buffer: Buffer
-  ext: string
-}) {
-  return uploadCloudinaryImage(
+export async function writeValidatedUpload(
+  prepared: {
+    buffer: Buffer
+    ext: string
+  },
+  folder: "admin" | "reviews" = "admin"
+) {
+  return uploadStorageImage(
     prepared,
-    `samaalon/uploads/${crypto.randomUUID()}`
+    `${folder}/${crypto.randomUUID()}.${prepared.ext}`
   )
+}
+
+export async function uploadReviewPhoto(file: File) {
+  return writeValidatedUpload(await validateUpload(file), "reviews")
 }
 
 export async function saveUploadedFile(file: Blob, options?: UploadOptions) {

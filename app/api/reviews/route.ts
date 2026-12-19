@@ -4,8 +4,7 @@ import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { createReviewSchema } from "@/lib/validations/review"
 import { rateLimit } from "@/lib/rate-limit"
-import { uploadReviewPhoto } from "@/lib/cloudinary"
-import { cleanUpUploads } from "@/lib/upload"
+import { cleanUpUploads, uploadReviewPhoto } from "@/lib/upload"
 
 export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl
