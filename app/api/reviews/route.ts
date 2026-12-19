@@ -93,14 +93,25 @@ export async function POST(req: NextRequest) {
       { status: 404 }
     )
 
-  const uploads: Awaited<ReturnType<typeof uploadReviewPhoto>>[] = []
+  const results = await Promise.allSettled(
+    files.map((file) => uploadReviewPhoto(file))
+  )
+  const failed = results.find(
+    (result): result is PromiseRejectedResult => result.status === "rejected"
+  )
+  const uploads = results.flatMap((result) =>
+    result.status === "fulfilled" ? [result.value] : []
+  )
   const cleanup = () => cleanUpUploads(uploads.map(({ remove }) => remove))
-  try {
-    for (const file of files) uploads.push(await uploadReviewPhoto(file))
-  } catch (e) {
+  if (failed) {
     await cleanup()
     return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Photo upload failed" },
+      {
+        error:
+          failed.reason instanceof Error
+            ? failed.reason.message
+            : "Photo upload failed",
+      },
       { status: 400 }
     )
   }

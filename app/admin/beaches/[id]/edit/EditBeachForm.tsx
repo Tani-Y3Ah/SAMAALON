@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { validateRemoteImageUrl } from "@/lib/imageUrl"
 import { ImageUploadField } from "@/components/admin/ImageUploadField"
+import { SubmitButton } from "@/components/admin/SubmitButton"
 
 type BeachData = {
   id: string
@@ -234,12 +235,7 @@ export function EditBeachForm({ beach, initialImages, updateBeach }: Props) {
       {/* --- Add new images: local upload --- */}
       <ImageUploadField name="newUploadedFiles" />
 
-      <button
-        type="submit"
-        className="bg-primary text-primary-foreground rounded px-3 py-2 text-sm"
-      >
-        Save Changes
-      </button>
+      <SubmitButton />
     </form>
   )
 }

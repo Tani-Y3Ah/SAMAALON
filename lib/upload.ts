@@ -83,9 +83,20 @@ export async function withUploadedFiles<T>(
     (entry): entry is File => entry instanceof File && entry.size > 0
   )
   const prepared = await Promise.all(files.map((file) => validateUpload(file)))
-  const uploads: Awaited<ReturnType<typeof writeValidatedUpload>>[] = []
+  const results = await Promise.allSettled(
+    prepared.map((file) => writeValidatedUpload(file))
+  )
+  const uploads = results.flatMap((result) =>
+    result.status === "fulfilled" ? [result.value] : []
+  )
+  const failed = results.find(
+    (result): result is PromiseRejectedResult => result.status === "rejected"
+  )
+  if (failed) {
+    await cleanUpUploads(uploads.map(({ remove }) => remove))
+    throw failed.reason
+  }
   try {
-    for (const file of prepared) uploads.push(await writeValidatedUpload(file))
     return await save(uploads.map(({ url }) => url))
   } catch (error) {
     await cleanUpUploads(uploads.map(({ remove }) => remove))

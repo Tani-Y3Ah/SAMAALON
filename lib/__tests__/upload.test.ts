@@ -119,6 +119,61 @@ describe("Supabase uploads", () => {
     )
   })
 
+  it("uploads multiple files in parallel", async () => {
+    let active = 0
+    let maxActive = 0
+    const release: (() => void)[] = []
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === "DELETE")
+          return new Response(null, { status: 200 })
+        active += 1
+        maxActive = Math.max(maxActive, active)
+        await new Promise<void>((resolve) => release.push(resolve))
+        active -= 1
+        return new Response(JSON.stringify({ Key: "uploads/admin/x.jpg" }), {
+          status: 200,
+        })
+      })
+    )
+    const pending = withUploadedFiles([jpeg, jpeg], async (urls) => urls)
+    await vi.waitFor(() => expect(release).toHaveLength(2))
+    release.forEach((resolve) => resolve())
+    await expect(pending).resolves.toHaveLength(2)
+    expect(maxActive).toBe(2)
+  })
+
+  it("cleans up successful uploads when a sibling upload fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    let posts = 0
+    const fetchMock = vi.fn(
+      async (_url: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === "DELETE")
+          return new Response(null, { status: 200 })
+        posts += 1
+        return posts === 1
+          ? new Response(JSON.stringify({ Key: "uploads/admin/ok.jpg" }), {
+              status: 200,
+            })
+          : new Response(JSON.stringify({ message: "Upload rejected" }), {
+              status: 400,
+            })
+      }
+    )
+    vi.stubGlobal("fetch", fetchMock)
+    const save = vi.fn()
+    await expect(withUploadedFiles([jpeg, jpeg], save)).rejects.toThrow(
+      "Photo upload failed: Upload rejected"
+    )
+    expect(save).not.toHaveBeenCalled()
+    const [okUrl] = fetchMock.mock.calls[0]
+    expect(fetchMock).toHaveBeenCalledWith(
+      okUrl,
+      expect.objectContaining({ method: "DELETE" })
+    )
+  })
+
   it("includes Supabase's error detail when upload is rejected", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {})
     vi.stubGlobal(
