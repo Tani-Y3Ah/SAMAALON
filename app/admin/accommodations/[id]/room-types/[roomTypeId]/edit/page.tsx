@@ -125,11 +125,7 @@ async function updateRoomType(formData: FormData) {
       e instanceof Error ? e.message : "Failed to update room type"
     )
   }
-  redirectWithNotice(
-    `/admin/accommodations/${accommodationId}/room-types`,
-    "notice",
-    "Room type updated"
-  )
+  redirectWithNotice(editPath, "notice", "Room type updated")
 }
 
 export default async function EditRoomTypePage({
