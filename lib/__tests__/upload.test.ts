@@ -1,27 +1,23 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { saveUploadedFile, withUploadedFiles } from "../upload"
+import {
+  saveUploadedFile,
+  uploadReviewPhoto,
+  withUploadedFiles,
+} from "../upload"
 
 const originalEnv = { ...process.env }
 
-function mockCloudinary() {
-  let counter = 0
+function mockSupabase() {
   return vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
-    void init
-    if (String(url).endsWith("/upload")) {
-      counter += 1
-      return new Response(
-        JSON.stringify({
-          secure_url: `https://res.cloudinary.com/demo/image/upload/v1/photo-${counter}.jpg`,
-        }),
-        { status: 200 }
-      )
-    }
-    return new Response(JSON.stringify({ result: "ok" }), { status: 200 })
+    if (init?.method === "DELETE") return new Response(null, { status: 200 })
+    return new Response(JSON.stringify({ Key: "uploads/admin/x.jpg" }), {
+      status: 200,
+    })
   })
 }
 
-describe("Cloudinary uploads", () => {
+describe("Supabase uploads", () => {
   const jpeg = new File(
     [new Uint8Array([0xff, 0xd8, 0xff, 0xe0])],
     "photo.other",
@@ -32,9 +28,8 @@ describe("Cloudinary uploads", () => {
   })
 
   beforeEach(() => {
-    process.env.CLOUDINARY_CLOUD_NAME = "demo"
-    process.env.CLOUDINARY_API_KEY = "key"
-    process.env.CLOUDINARY_API_SECRET = "secret"
+    process.env.SUPABASE_URL = "https://demo.supabase.co"
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service-key"
   })
 
   afterEach(() => {
@@ -43,15 +38,31 @@ describe("Cloudinary uploads", () => {
     process.env = { ...originalEnv }
   })
 
-  it("uploads a validated image and returns the Cloudinary URL", async () => {
-    const fetchMock = mockCloudinary()
+  it("uploads a validated image and returns its public Supabase URL", async () => {
+    const fetchMock = mockSupabase()
     vi.stubGlobal("fetch", fetchMock)
     expect(await saveUploadedFile(jpeg)).toMatch(
-      /^https:\/\/res\.cloudinary\.com\/demo\/image\/upload\/.+\.jpg$/
+      /^https:\/\/demo\.supabase\.co\/storage\/v1\/object\/public\/uploads\/admin\/.+\.jpg$/
     )
     expect(fetchMock).toHaveBeenCalledWith(
-      "https://api.cloudinary.com/v1_1/demo/image/upload",
-      expect.objectContaining({ method: "POST" })
+      expect.stringMatching(
+        /^https:\/\/demo\.supabase\.co\/storage\/v1\/object\/uploads\/admin\/.+\.jpg$/
+      ),
+      expect.objectContaining({
+        method: "POST",
+        headers: expect.objectContaining({
+          apikey: "service-key",
+          Authorization: "Bearer service-key",
+          "Content-Type": "image/jpeg",
+        }),
+      })
+    )
+  })
+
+  it("stores review photos under the reviews prefix", async () => {
+    vi.stubGlobal("fetch", mockSupabase())
+    expect((await uploadReviewPhoto(jpeg)).url).toMatch(
+      /^https:\/\/demo\.supabase\.co\/storage\/v1\/object\/public\/uploads\/reviews\/.+\.jpg$/
     )
   })
 
@@ -62,7 +73,7 @@ describe("Cloudinary uploads", () => {
   })
 
   it("validates a batch before uploading any files", async () => {
-    const fetchMock = mockCloudinary()
+    const fetchMock = mockSupabase()
     vi.stubGlobal("fetch", fetchMock)
     const save = vi.fn()
     await expect(withUploadedFiles([jpeg, invalid], save)).rejects.toThrow(
@@ -73,7 +84,7 @@ describe("Cloudinary uploads", () => {
   })
 
   it("removes uploaded images if persistence fails and preserves the original error", async () => {
-    const fetchMock = mockCloudinary()
+    const fetchMock = mockSupabase()
     vi.stubGlobal("fetch", fetchMock)
     const existing = await saveUploadedFile(jpeg)
     const error = new Error("Database unavailable")
@@ -83,44 +94,44 @@ describe("Cloudinary uploads", () => {
         throw error
       })
     ).rejects.toBe(error)
-    const destroyCalls = fetchMock.mock.calls.filter(([url]) =>
-      String(url).endsWith("/destroy")
+    const deleteCalls = fetchMock.mock.calls.filter(
+      ([, init]) => init?.method === "DELETE"
     )
-    expect(destroyCalls).toHaveLength(2)
-    const body = destroyCalls[0][1]?.body as FormData
-    expect(String(body.get("public_id"))).toMatch(/^samaalon\/uploads\//)
-    expect(existing).toMatch(/^https:\/\/res\.cloudinary\.com\//)
+    expect(deleteCalls).toHaveLength(2)
+    expect(String(deleteCalls[0][0])).toMatch(
+      /^https:\/\/demo\.supabase\.co\/storage\/v1\/object\/uploads\/admin\//
+    )
+    expect(existing).toMatch(
+      /^https:\/\/demo\.supabase\.co\/storage\/v1\/object\/public\/uploads\//
+    )
   })
 
-  it("includes Cloudinary's error detail when upload is rejected", async () => {
+  it("includes Supabase's error detail when upload is rejected", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {})
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (url: RequestInfo | URL) =>
-        String(url).endsWith("/upload")
-          ? new Response(
+      vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) =>
+        init?.method === "DELETE"
+          ? new Response(null, { status: 404 })
+          : new Response(
               JSON.stringify({
-                error: {
-                  message:
-                    'Request forbidden due to missing permissions (actions=["create"])',
-                },
+                statusCode: "400",
+                error: "Bucket not found",
+                message: "Bucket not found",
               }),
-              { status: 403 }
+              { status: 400 }
             )
-          : new Response(JSON.stringify({ result: "not found" }), {
-              status: 200,
-            })
       )
     )
     await expect(saveUploadedFile(jpeg)).rejects.toThrow(
-      /Photo upload failed: Request forbidden due to missing permissions/
+      /Photo upload failed: Bucket not found/
     )
   })
 
-  it("fails clearly when Cloudinary is not configured", async () => {
-    delete process.env.CLOUDINARY_CLOUD_NAME
+  it("fails clearly when Supabase storage is not configured", async () => {
+    delete process.env.SUPABASE_URL
     await expect(saveUploadedFile(jpeg)).rejects.toThrow(
-      "Cloudinary is not configured"
+      "Supabase storage is not configured"
     )
   })
 })
