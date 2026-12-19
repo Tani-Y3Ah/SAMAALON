@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { revalidatePath } from "next/cache"
+import { redirectWithNotice } from "@/lib/adminNotice"
 import Link from "next/link"
 import { accommodationSchema } from "@/lib/validations/accommodation"
 import { searchParamsSchema } from "@/lib/validations/search"
@@ -8,76 +9,94 @@ import { AdminSearchAutocomplete } from "@/components/admin/AdminSearchAutocompl
 
 async function createAccommodation(formData: FormData) {
   "use server"
-  const raw = {
-    name: String(formData.get("name") ?? ""),
-    slug: String(formData.get("slug") ?? ""),
-    beachId: String(formData.get("beachId") ?? ""),
-    facebookUrl: String(formData.get("facebookUrl") ?? ""),
-    description: String(formData.get("description") ?? ""),
-    priceRange: String(formData.get("priceRange") ?? "") || undefined,
-    contactInfo: String(formData.get("contactInfo") ?? "") || undefined,
-    checkInTime: String(formData.get("checkInTime") ?? "") || undefined,
-    checkOutTime: String(formData.get("checkOutTime") ?? "") || undefined,
-    maxGuests: formData.get("maxGuests")
-      ? String(formData.get("maxGuests"))
-      : undefined,
-  }
-  // coerce maxGuests
-  const toValidate: Record<string, unknown> = { ...raw }
-  if (raw.maxGuests) toValidate.maxGuests = Number(raw.maxGuests)
-  // validate core via accommodationSchema (name/slug/facebookUrl/beachId)
-  const parsed = accommodationSchema.safeParse({
-    name: raw.name,
-    slug: raw.slug,
-    description: raw.description || raw.name,
-    facebookUrl: raw.facebookUrl,
-    beachId: raw.beachId,
-  })
-  if (!parsed.success) throw new Error(parsed.error.issues[0].message)
   try {
-    const amenities = formData.getAll("amenities") as string[]
-    const photos = String(formData.get("photos") ?? "")
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean)
-    await prisma.accommodation.create({
-      data: {
-        name: raw.name,
-        slug: raw.slug,
-        beachId: raw.beachId,
-        facebookUrl: raw.facebookUrl,
-        description: raw.description || raw.name,
-        priceRange: raw.priceRange,
-        contactInfo: raw.contactInfo,
-        checkInTime: raw.checkInTime,
-        checkOutTime: raw.checkOutTime,
-        maxGuests: raw.maxGuests ? Number(raw.maxGuests) : (null as never),
-        amenities: amenities.length
-          ? { create: amenities.map((amenityId) => ({ amenityId })) }
-          : undefined,
-        images: photos.length
-          ? { create: photos.map((url, i) => ({ url, sortOrder: i })) }
-          : undefined,
-      } as never,
+    const raw = {
+      name: String(formData.get("name") ?? ""),
+      slug: String(formData.get("slug") ?? ""),
+      beachId: String(formData.get("beachId") ?? ""),
+      facebookUrl: String(formData.get("facebookUrl") ?? ""),
+      description: String(formData.get("description") ?? ""),
+      priceRange: String(formData.get("priceRange") ?? "") || undefined,
+      contactInfo: String(formData.get("contactInfo") ?? "") || undefined,
+      checkInTime: String(formData.get("checkInTime") ?? "") || undefined,
+      checkOutTime: String(formData.get("checkOutTime") ?? "") || undefined,
+      maxGuests: formData.get("maxGuests")
+        ? String(formData.get("maxGuests"))
+        : undefined,
+    }
+    // coerce maxGuests
+    const toValidate: Record<string, unknown> = { ...raw }
+    if (raw.maxGuests) toValidate.maxGuests = Number(raw.maxGuests)
+    // validate core via accommodationSchema (name/slug/facebookUrl/beachId)
+    const parsed = accommodationSchema.safeParse({
+      name: raw.name,
+      slug: raw.slug,
+      description: raw.description || raw.name,
+      facebookUrl: raw.facebookUrl,
+      beachId: raw.beachId,
     })
-  } catch (e: unknown) {
-    const err = e as { code?: string }
-    if (err.code === "P2002") throw new Error("Slug already taken")
-    throw e
+    if (!parsed.success) throw new Error(parsed.error.issues[0].message)
+    try {
+      const amenities = formData.getAll("amenities") as string[]
+      const photos = String(formData.get("photos") ?? "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+      await prisma.accommodation.create({
+        data: {
+          name: raw.name,
+          slug: raw.slug,
+          beachId: raw.beachId,
+          facebookUrl: raw.facebookUrl,
+          description: raw.description || raw.name,
+          priceRange: raw.priceRange,
+          contactInfo: raw.contactInfo,
+          checkInTime: raw.checkInTime,
+          checkOutTime: raw.checkOutTime,
+          maxGuests: raw.maxGuests ? Number(raw.maxGuests) : (null as never),
+          amenities: amenities.length
+            ? { create: amenities.map((amenityId) => ({ amenityId })) }
+            : undefined,
+          images: photos.length
+            ? { create: photos.map((url, i) => ({ url, sortOrder: i })) }
+            : undefined,
+        } as never,
+      })
+    } catch (e: unknown) {
+      const err = e as { code?: string }
+      if (err.code === "P2002") throw new Error("Slug already taken")
+      throw e
+    }
+    revalidatePath("/admin/accommodations")
+    revalidatePath("/accommodations")
+    revalidatePath("/")
+  } catch (e) {
+    redirectWithNotice(
+      `/admin/accommodations`,
+      "error",
+      e instanceof Error ? e.message : "Failed to create accommodation"
+    )
   }
-  revalidatePath("/admin/accommodations")
-  revalidatePath("/accommodations")
-  revalidatePath("/")
+  redirectWithNotice(`/admin/accommodations`, "notice", "Accommodation created")
 }
 
 async function deleteAccommodation(formData: FormData) {
   "use server"
-  const id = String(formData.get("id") ?? "")
-  if (!id) return
-  await prisma.accommodation.delete({ where: { id } })
-  revalidatePath("/admin/accommodations")
-  revalidatePath("/accommodations")
-  revalidatePath("/")
+  try {
+    const id = String(formData.get("id") ?? "")
+    if (!id) return
+    await prisma.accommodation.delete({ where: { id } })
+    revalidatePath("/admin/accommodations")
+    revalidatePath("/accommodations")
+    revalidatePath("/")
+  } catch (e) {
+    redirectWithNotice(
+      `/admin/accommodations`,
+      "error",
+      e instanceof Error ? e.message : "Failed to delete accommodation"
+    )
+  }
+  redirectWithNotice(`/admin/accommodations`, "notice", "Accommodation deleted")
 }
 
 export default async function AdminAccommodationsPage({
@@ -85,7 +104,7 @@ export default async function AdminAccommodationsPage({
 }: {
   searchParams: Promise<{ error?: string; q?: string; beachId?: string }>
 }) {
-  const { error, q: rawQ, beachId: rawBeachId } = await searchParams
+  const { q: rawQ, beachId: rawBeachId } = await searchParams
   const parsed = searchParamsSchema.safeParse({ q: rawQ })
   const q = parsed.success ? parsed.data.q : undefined
   const beachId = rawBeachId?.trim() || undefined
@@ -118,11 +137,6 @@ export default async function AdminAccommodationsPage({
   return (
     <div>
       <h1 className="text-xl font-bold">Manage Accommodations</h1>
-      {error ? (
-        <p className="mt-2 rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-          {decodeURIComponent(error)}
-        </p>
-      ) : null}
       <form
         action={createAccommodation}
         className="mt-4 grid gap-2 rounded-lg border p-4"

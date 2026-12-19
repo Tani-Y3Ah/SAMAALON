@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { revalidatePath } from "next/cache"
+import { redirectWithNotice } from "@/lib/adminNotice"
 import Link from "next/link"
 import { beachSchema } from "@/lib/validations/beach"
 import { searchParamsSchema } from "@/lib/validations/search"
@@ -8,77 +9,95 @@ import { AdminSearchAutocomplete } from "@/components/admin/AdminSearchAutocompl
 
 async function createBeach(formData: FormData) {
   "use server"
-  const raw = {
-    name: String(formData.get("name") ?? ""),
-    slug: String(formData.get("slug") ?? ""),
-    location: String(formData.get("location") ?? ""),
-    description: String(formData.get("description") ?? ""),
-    entranceFee: formData.get("entranceFee")
-      ? String(formData.get("entranceFee"))
-      : undefined,
-    openingHours: String(formData.get("openingHours") ?? "") || undefined,
-    contactInfo: String(formData.get("contactInfo") ?? "") || undefined,
-    latitude: formData.get("latitude")
-      ? String(formData.get("latitude"))
-      : undefined,
-    longitude: formData.get("longitude")
-      ? String(formData.get("longitude"))
-      : undefined,
-    googleMapsUrl: String(formData.get("googleMapsUrl") ?? "") || undefined,
-  }
-  const parsed = beachSchema.safeParse(raw)
-  if (!parsed.success) throw new Error(parsed.error.issues[0].message)
-  const d = parsed.data
   try {
-    const amenities = formData.getAll("amenities") as string[]
-    const photos = String(formData.get("photos") ?? "")
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean)
-    await prisma.beach.create({
-      data: {
-        name: d.name,
-        slug: d.slug,
-        location: d.location,
-        description: d.description,
-        entranceFee: d.entranceFee ?? (null as never),
-        openingHours: d.openingHours,
-        contactInfo: d.contactInfo,
-        latitude: d.latitude ?? (null as never),
-        longitude: d.longitude ?? (null as never),
-        googleMapsUrl: d.googleMapsUrl || null,
-        amenities: amenities.length
-          ? { create: amenities.map((amenityId) => ({ amenityId })) }
-          : undefined,
-        images: photos.length
-          ? { create: photos.map((url, i) => ({ url, sortOrder: i })) }
-          : undefined,
-      } as never,
-    })
-  } catch (e: unknown) {
-    const err = e as { code?: string }
-    if (err.code === "P2002") throw new Error("Slug already taken")
-    throw e
+    const raw = {
+      name: String(formData.get("name") ?? ""),
+      slug: String(formData.get("slug") ?? ""),
+      location: String(formData.get("location") ?? ""),
+      description: String(formData.get("description") ?? ""),
+      entranceFee: formData.get("entranceFee")
+        ? String(formData.get("entranceFee"))
+        : undefined,
+      openingHours: String(formData.get("openingHours") ?? "") || undefined,
+      contactInfo: String(formData.get("contactInfo") ?? "") || undefined,
+      latitude: formData.get("latitude")
+        ? String(formData.get("latitude"))
+        : undefined,
+      longitude: formData.get("longitude")
+        ? String(formData.get("longitude"))
+        : undefined,
+      googleMapsUrl: String(formData.get("googleMapsUrl") ?? "") || undefined,
+    }
+    const parsed = beachSchema.safeParse(raw)
+    if (!parsed.success) throw new Error(parsed.error.issues[0].message)
+    const d = parsed.data
+    try {
+      const amenities = formData.getAll("amenities") as string[]
+      const photos = String(formData.get("photos") ?? "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+      await prisma.beach.create({
+        data: {
+          name: d.name,
+          slug: d.slug,
+          location: d.location,
+          description: d.description,
+          entranceFee: d.entranceFee ?? (null as never),
+          openingHours: d.openingHours,
+          contactInfo: d.contactInfo,
+          latitude: d.latitude ?? (null as never),
+          longitude: d.longitude ?? (null as never),
+          googleMapsUrl: d.googleMapsUrl || null,
+          amenities: amenities.length
+            ? { create: amenities.map((amenityId) => ({ amenityId })) }
+            : undefined,
+          images: photos.length
+            ? { create: photos.map((url, i) => ({ url, sortOrder: i })) }
+            : undefined,
+        } as never,
+      })
+    } catch (e: unknown) {
+      const err = e as { code?: string }
+      if (err.code === "P2002") throw new Error("Slug already taken")
+      throw e
+    }
+    revalidatePath("/admin/beaches")
+    revalidatePath("/beaches")
+    revalidatePath("/")
+    revalidatePath("/admin")
+  } catch (e) {
+    redirectWithNotice(
+      `/admin/beaches`,
+      "error",
+      e instanceof Error ? e.message : "Failed to create beach"
+    )
   }
-  revalidatePath("/admin/beaches")
-  revalidatePath("/beaches")
-  revalidatePath("/")
-  revalidatePath("/admin")
+  redirectWithNotice(`/admin/beaches`, "notice", "Beach created")
 }
 
 async function deleteBeach(formData: FormData) {
   "use server"
-  const id = String(formData.get("id") ?? "")
-  if (!id) return
-  const count = await prisma.accommodation.count({ where: { beachId: id } })
-  if (count > 0)
-    throw new Error(
-      `Cannot delete: ${count} accommodation(s) still linked. Delete them first or cascade.`
+  try {
+    const id = String(formData.get("id") ?? "")
+    if (!id) return
+    const count = await prisma.accommodation.count({ where: { beachId: id } })
+    if (count > 0)
+      throw new Error(
+        `Cannot delete: ${count} accommodation(s) still linked. Delete them first or cascade.`
+      )
+    await prisma.beach.delete({ where: { id } })
+    revalidatePath("/admin/beaches")
+    revalidatePath("/beaches")
+    revalidatePath("/")
+  } catch (e) {
+    redirectWithNotice(
+      `/admin/beaches`,
+      "error",
+      e instanceof Error ? e.message : "Failed to delete beach"
     )
-  await prisma.beach.delete({ where: { id } })
-  revalidatePath("/admin/beaches")
-  revalidatePath("/beaches")
-  revalidatePath("/")
+  }
+  redirectWithNotice(`/admin/beaches`, "notice", "Beach deleted")
 }
 
 export default async function AdminBeachesPage({
@@ -86,7 +105,7 @@ export default async function AdminBeachesPage({
 }: {
   searchParams: Promise<{ error?: string; q?: string }>
 }) {
-  const { error, q: rawQ } = await searchParams
+  const { q: rawQ } = await searchParams
   const parsed = searchParamsSchema.safeParse({ q: rawQ })
   const q = parsed.success ? parsed.data.q : undefined
   const where = q
@@ -110,11 +129,6 @@ export default async function AdminBeachesPage({
   return (
     <div>
       <h1 className="text-xl font-bold">Manage Beaches</h1>
-      {error ? (
-        <p className="mt-2 rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-          {decodeURIComponent(error)}
-        </p>
-      ) : null}
       <form
         action={createBeach}
         className="mt-4 grid gap-2 rounded-lg border p-4"
