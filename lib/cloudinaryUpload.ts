@@ -75,11 +75,19 @@ export async function uploadCloudinaryImage(
       { public_id: publicId },
       prepared
     )
-    if (!res.ok) throw new Error("Photo upload failed")
-    const data = (await res.json()) as { secure_url?: string }
-    if (!data.secure_url) throw new Error("Photo upload failed")
+    const data = (await res.json().catch(() => null)) as {
+      secure_url?: string
+      error?: { message?: string }
+    } | null
+    if (!res.ok || !data?.secure_url) {
+      const detail = data?.error?.message
+      throw new Error(
+        detail ? `Photo upload failed: ${detail}` : "Photo upload failed"
+      )
+    }
     return { url: data.secure_url, remove }
   } catch (error) {
+    console.error("Cloudinary upload failed", error)
     try {
       await remove()
     } catch (cleanupError) {

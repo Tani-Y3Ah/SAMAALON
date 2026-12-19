@@ -39,6 +39,7 @@ describe("Cloudinary uploads", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
     process.env = { ...originalEnv }
   })
 
@@ -89,6 +90,31 @@ describe("Cloudinary uploads", () => {
     const body = destroyCalls[0][1]?.body as FormData
     expect(String(body.get("public_id"))).toMatch(/^samaalon\/uploads\//)
     expect(existing).toMatch(/^https:\/\/res\.cloudinary\.com\//)
+  })
+
+  it("includes Cloudinary's error detail when upload is rejected", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: RequestInfo | URL) =>
+        String(url).endsWith("/upload")
+          ? new Response(
+              JSON.stringify({
+                error: {
+                  message:
+                    'Request forbidden due to missing permissions (actions=["create"])',
+                },
+              }),
+              { status: 403 }
+            )
+          : new Response(JSON.stringify({ result: "not found" }), {
+              status: 200,
+            })
+      )
+    )
+    await expect(saveUploadedFile(jpeg)).rejects.toThrow(
+      /Photo upload failed: Request forbidden due to missing permissions/
+    )
   })
 
   it("fails clearly when Cloudinary is not configured", async () => {
