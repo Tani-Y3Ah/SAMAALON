@@ -41,8 +41,8 @@ export default function AboutPage() {
           </div>
           <div className="h-72 overflow-hidden rounded-2xl bg-slate-200 shadow-md">
             <img
-              src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80"
-              alt="Samal Aerial Beach"
+              src="https://www.vacationhive.com/images/spots/kayangan-lake.jpg"
+              alt="Kayangan Lake"
               className="h-full w-full object-cover"
             />
           </div>

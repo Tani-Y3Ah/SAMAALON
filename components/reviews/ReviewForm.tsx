@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
+import { CheckCircle2, ImagePlus, LockKeyhole, Ban } from "lucide-react"
 import { TRAVEL_TYPES, TRAVEL_TYPE_LABELS } from "@/lib/validations/review"
 
 type PhotoDraft = { file: File; url: string }
@@ -24,6 +25,7 @@ export function ReviewForm({
   targetImage,
   redirectTo,
   onCreated,
+  blocked = false,
 }: {
   beachId?: string
   accommodationId?: string
@@ -32,6 +34,7 @@ export function ReviewForm({
   targetImage?: string
   redirectTo?: string
   onCreated?: () => void
+  blocked?: boolean
 }) {
   const pathname = usePathname()
   const router = useRouter()
@@ -133,7 +136,7 @@ export function ReviewForm({
         photosRef.current = []
         latestPhotos.forEach((p) => URL.revokeObjectURL(p.url))
         setPhotos([])
-        setMsg({ text: "✅ Your review is live!", ok: true })
+        setMsg({ text: "Your review is live!", ok: true })
         if (redirectTo) {
           router.push(redirectTo)
         } else {
@@ -159,7 +162,9 @@ export function ReviewForm({
   if (session === "unauthenticated") {
     return (
       <div className="flex flex-col items-start gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-6 sm:flex-row sm:items-center">
-        <span className="text-2xl">🔒</span>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-800">
+          <LockKeyhole className="h-5 w-5" aria-hidden />
+        </span>
         <div className="flex-1">
           <p className="text-sm font-bold text-[#1C2A28]">
             Login required to leave a review
@@ -171,10 +176,29 @@ export function ReviewForm({
         </div>
         <Link
           href={loginHref}
-          className="rounded-full bg-[#1C2A28] px-5 py-2.5 text-xs font-bold whitespace-nowrap text-white transition-all hover:bg-[#2D6A4F]"
+          className="inline-flex items-center gap-2 rounded-full bg-[#1C2A28] px-5 py-2.5 text-xs font-bold whitespace-nowrap text-white transition-all hover:bg-[#2D6A4F]"
         >
-          Sign in with Google →
+          Sign in with Google
         </Link>
+      </div>
+    )
+  }
+
+  if (blocked) {
+    return (
+      <div className="flex flex-col items-start gap-4 rounded-2xl border border-rose-200 bg-rose-50 p-6 sm:flex-row sm:items-center">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-700">
+          <Ban className="h-5 w-5" aria-hidden />
+        </span>
+        <div className="flex-1">
+          <p className="text-sm font-bold text-[#1C2A28]">
+            Your account is blocked from posting reviews
+          </p>
+          <p className="mt-1 text-xs text-[#5A6B68]">
+            You can still browse destinations and read reviews. Contact the site
+            administrator if you believe this was a mistake.
+          </p>
+        </div>
       </div>
     )
   }
@@ -337,7 +361,7 @@ export function ReviewForm({
             disabled={photos.length >= 5}
             className="mt-2 flex w-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-[#1C2A28]/20 bg-white px-4 py-6 text-xs text-[#5A6B68] transition-colors hover:border-[#2D6A4F] hover:text-[#2D6A4F] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <span className="text-lg leading-none">🖼️</span>
+            <ImagePlus className="h-4 w-4" aria-hidden />
             <span className="font-semibold">
               {photos.length >= 5
                 ? "Photo limit reached"
@@ -399,8 +423,11 @@ export function ReviewForm({
           </button>
           {msg && (
             <p
-              className={`text-center text-xs font-semibold ${msg.ok ? "text-[#2D6A4F]" : "text-[#E07A5F]"}`}
+              className={`flex items-center justify-center gap-1.5 text-center text-xs font-semibold ${msg.ok ? "text-[#2D6A4F]" : "text-[#E07A5F]"}`}
             >
+              {msg.ok ? (
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+              ) : null}
               {msg.text}
             </p>
           )}

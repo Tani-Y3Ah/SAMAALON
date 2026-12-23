@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { prisma } from "@/lib/prisma"
+import { auth } from "@/lib/auth"
 import { ReviewForm } from "@/components/reviews/ReviewForm"
 
 export default async function AccommodationReviewPage({
@@ -17,6 +18,14 @@ export default async function AccommodationReviewPage({
     },
   })
   if (!acc) notFound()
+  const session = await auth()
+  const userId = (session?.user as unknown as { id?: string })?.id
+  const reviewer = userId
+    ? await prisma.user.findUnique({
+        where: { id: userId },
+        select: { reviewBlockedAt: true },
+      })
+    : null
 
   const primaryImage =
     acc.images[0]?.url ||
@@ -38,6 +47,7 @@ export default async function AccommodationReviewPage({
           targetLocation={acc.beach.location}
           targetImage={primaryImage}
           redirectTo={backHref}
+          blocked={Boolean(reviewer?.reviewBlockedAt)}
         />
       </div>
     </section>

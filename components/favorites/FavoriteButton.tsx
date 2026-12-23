@@ -71,13 +71,18 @@ export function FavoriteButton({
     <button
       onClick={toggle}
       disabled={loading}
-      className={`rounded-full border px-3.5 py-1.5 text-xs font-bold shadow-sm backdrop-blur-md transition-all ${
+      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold shadow-sm backdrop-blur-md transition-all ${
         favorited
           ? "border-[#E07A5F] bg-[#E07A5F] text-white"
           : "border-[#1C2A28]/15 bg-white text-[#1C2A28] hover:bg-[#FAF8F5]"
       } ${loading ? "cursor-not-allowed opacity-50" : ""}`}
     >
-      {favorited ? "♥ Saved" : "♡ Save"}
+      <Heart
+        className="h-3.5 w-3.5"
+        fill={favorited ? "currentColor" : "none"}
+        aria-hidden="true"
+      />
+      {favorited ? "Saved" : "Save"}
     </button>
   )
 }

@@ -26,6 +26,9 @@ model User {
   image         String?
   role          Role                    @default(USER)
   createdAt     DateTime                @default(now())
+  reviewBlockedAt     DateTime?
+  reviewBlockedReason String?
+  reviewBlockedBy     String?
   reviews       Review[]
   favoriteBeaches FavoriteBeach[]
   favoriteAccommodations FavoriteAccommodation[]
@@ -59,13 +62,16 @@ model Beach {
 }
 
 model BeachImage {
-  id        String @id @default(cuid())
-  beachId   String
-  beach     Beach  @relation(fields: [beachId], references: [id], onDelete: Cascade)
-  url       String
-  alt       String?
-  sortOrder Int    @default(0)
+  id          String @id @default(cuid())
+  beachId     String
+  beach       Beach  @relation(fields: [beachId], references: [id], onDelete: Cascade)
+  url         String
+  contentHash String?
+  alt         String?
+  sortOrder   Int    @default(0)
 
+  @@unique([beachId, url])
+  @@unique([beachId, contentHash])
   @@index([beachId])
 }
 
@@ -119,9 +125,12 @@ model AccommodationImage {
   accommodationId String
   accommodation   Accommodation @relation(fields: [accommodationId], references: [id], onDelete: Cascade)
   url             String
+  contentHash     String?
   alt             String?
   sortOrder       Int           @default(0)
 
+  @@unique([accommodationId, url])
+  @@unique([accommodationId, contentHash])
   @@index([accommodationId])
 }
 
@@ -151,13 +160,16 @@ model RoomType {
 }
 
 model RoomTypeImage {
-  id         String   @id @default(cuid())
-  roomTypeId String
-  roomType   RoomType @relation(fields: [roomTypeId], references: [id], onDelete: Cascade)
-  url        String
-  alt        String?
-  sortOrder  Int      @default(0)
+  id          String   @id @default(cuid())
+  roomTypeId  String
+  roomType    RoomType @relation(fields: [roomTypeId], references: [id], onDelete: Cascade)
+  url         String
+  contentHash String?
+  alt         String?
+  sortOrder   Int      @default(0)
 
+  @@unique([roomTypeId, url])
+  @@unique([roomTypeId, contentHash])
   @@index([roomTypeId])
 }
 
@@ -182,7 +194,10 @@ model Review {
   travelType      TravelType?
   photos          String[]         @default([])
   status          ModerationStatus @default(PENDING)
+  flagged         Boolean          @default(false)
+  flaggedWords    String[]         @default([])
   moderatedBy     String?
+  moderatedAt     DateTime?
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 
@@ -242,12 +257,15 @@ model BlogPost {
 }
 
 model BlogImage {
-  id         String   @id @default(cuid())
-  blogPostId String
-  blogPost   BlogPost @relation(fields: [blogPostId], references: [id], onDelete: Cascade)
-  url        String
-  alt        String?
-  sortOrder  Int      @default(0)
+  id          String   @id @default(cuid())
+  blogPostId  String
+  blogPost    BlogPost @relation(fields: [blogPostId], references: [id], onDelete: Cascade)
+  url         String
+  contentHash String?
+  alt         String?
+  sortOrder   Int      @default(0)
 
+  @@unique([blogPostId, url])
+  @@unique([blogPostId, contentHash])
   @@index([blogPostId])
 }

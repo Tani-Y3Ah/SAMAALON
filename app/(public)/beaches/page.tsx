@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { Umbrella } from "lucide-react"
 import { getFavoriteIds } from "@/lib/favorites"
 import { searchParamsSchema } from "@/lib/validations/search"
 import { BeachCard } from "@/components/beaches/BeachCard"
@@ -62,7 +63,9 @@ export default async function BeachesPage({
       <section className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-8">
         {beaches.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[#1C2A28]/20 bg-white p-12 text-center">
-            <div className="mb-3 text-3xl">🏖️</div>
+            <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#2D6A4F]/10 text-[#2D6A4F]">
+              <Umbrella className="h-6 w-6" aria-hidden />
+            </span>
             <h3 className="font-serif text-lg font-bold text-[#1C2A28]">
               No beaches found
             </h3>

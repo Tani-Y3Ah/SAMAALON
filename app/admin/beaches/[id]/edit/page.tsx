@@ -6,6 +6,12 @@ import Link from "next/link"
 import { withUploadedFiles } from "@/lib/upload"
 import { validateRemoteImageUrl } from "@/lib/imageUrl"
 import { photoSnapshot } from "@/lib/photoChanges"
+import {
+  assertUniqueGalleryImages,
+  assertUniqueUrls,
+  DUPLICATE_IMAGE_MESSAGE,
+  isDuplicateImageConstraintError,
+} from "@/lib/imageGallery"
 import { EditBeachForm } from "./EditBeachForm"
 
 async function updateBeach(formData: FormData) {
@@ -20,18 +26,15 @@ async function updateBeach(formData: FormData) {
     if (!existing) throw new Error("Beach not found")
 
     // --- kept ids from client (optimistic removal) ---
-    const keptIds = formData.getAll("keptImageIds") as string[]
-    const existingFiltered = keptIds.length
-      ? (existing.images as unknown as { id: string; url: string }[]).filter(
-          (img) => keptIds.includes(img.id)
-        )
-      : (existing.images as unknown as { id: string; url: string }[])
-    // If client sent no keptImageIds at all (JS disabled), keep all
     const hasKeptInput = formData.has("keptImageIds")
+    const keptIds = new Set(
+      formData
+        .getAll("keptImageIds")
+        .filter((v): v is string => typeof v === "string")
+    )
     const effectiveExisting = hasKeptInput
-      ? existingFiltered
-      : (existing.images as unknown as { id: string; url: string }[])
-    const existingUrls = effectiveExisting.map((i) => i.url)
+      ? existing.images.filter((img) => keptIds.has(img.id))
+      : existing.images
 
     // --- new remote URLs from textarea ---
     const newUrlStr = String(formData.get("newRemoteUrls") ?? "").trim()
@@ -45,6 +48,10 @@ async function updateBeach(formData: FormData) {
       if (!v.ok) throw new Error(v.error)
       newRemoteUrls.push(v.url)
     }
+    assertUniqueUrls([
+      ...effectiveExisting.map((img) => img.url),
+      ...newRemoteUrls,
+    ])
 
     const raw = {
       name: String(formData.get("name") ?? ""),
@@ -70,34 +77,69 @@ async function updateBeach(formData: FormData) {
 
     await withUploadedFiles(
       formData.getAll("newUploadedFiles"),
-      async (newLocalPaths) => {
-        // --- build final image list: keep existing + add new ---
-        const allUrls = [...existingUrls, ...newRemoteUrls, ...newLocalPaths]
+      async (newLocalPaths, uploads) => {
+        const added = [
+          ...newRemoteUrls.map((url) => ({ url, contentHash: null })),
+          ...uploads.map(({ url, contentHash }) => ({ url, contentHash })),
+        ]
         try {
-          await prisma.beach.update({
-            where: { id },
-            data: {
-              name: d.name,
-              slug: d.slug,
-              location: d.location,
-              description: d.description,
-              entranceFee: d.entranceFee ?? (null as never),
-              openingHours: d.openingHours,
-              contactInfo: d.contactInfo,
-              latitude: d.latitude ?? (null as never),
-              longitude: d.longitude ?? (null as never),
-              googleMapsUrl: d.googleMapsUrl || null,
-              images: {
-                deleteMany: {},
-                create: allUrls.map((url, i) => ({ url, sortOrder: i })),
-              },
-            } as never,
+          await prisma.$transaction(async (tx) => {
+            await tx.$queryRaw`SELECT id FROM "Beach" WHERE id = ${id} FOR UPDATE`
+            const current = await tx.beach.findUnique({
+              where: { id },
+              include: { images: true },
+            })
+            if (!current) throw new Error("Beach not found")
+            const retained = hasKeptInput
+              ? current.images.filter((img) => keptIds.has(img.id))
+              : current.images
+            const removedIds = current.images
+              .filter((img) => !retained.some((r) => r.id === img.id))
+              .map((img) => img.id)
+            assertUniqueGalleryImages({ existing: retained, added })
+            const firstSortOrder =
+              retained.reduce((max, img) => Math.max(max, img.sortOrder), -1) +
+              1
+            await tx.beach.update({
+              where: { id },
+              data: {
+                name: d.name,
+                slug: d.slug,
+                location: d.location,
+                description: d.description,
+                entranceFee: d.entranceFee ?? (null as never),
+                openingHours: d.openingHours,
+                contactInfo: d.contactInfo,
+                latitude: d.latitude ?? (null as never),
+                longitude: d.longitude ?? (null as never),
+                googleMapsUrl: d.googleMapsUrl || null,
+                images: {
+                  ...(removedIds.length > 0
+                    ? { deleteMany: { id: { in: removedIds } } }
+                    : {}),
+                  ...(added.length > 0
+                    ? {
+                        create: added.map((image, i) => ({
+                          ...image,
+                          sortOrder: firstSortOrder + i,
+                        })),
+                      }
+                    : {}),
+                },
+              } as never,
+            })
           })
         } catch (e: unknown) {
+          if (isDuplicateImageConstraintError(e)) {
+            throw new Error(DUPLICATE_IMAGE_MESSAGE)
+          }
           const err = e as { code?: string }
           if (err.code === "P2002") throw new Error("Slug already taken")
           throw e
         }
+      },
+      {
+        existingHashes: effectiveExisting.map((img) => img.contentHash),
       }
     )
     revalidatePath("/admin/beaches")

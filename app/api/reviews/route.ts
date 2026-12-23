@@ -4,7 +4,8 @@ import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { createReviewSchema } from "@/lib/validations/review"
 import { rateLimit } from "@/lib/rate-limit"
-import { cleanUpUploads, uploadReviewPhoto } from "@/lib/upload"
+import { cleanUpUploads, uploadReviewPhotos } from "@/lib/upload"
+import { findBadWords } from "@/lib/moderation/profanity"
 
 export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl
@@ -29,6 +30,16 @@ export async function POST(req: NextRequest) {
   const userId = (session.user as unknown as { id: string }).id
   if (!rateLimit(`review:${userId}`, 5, 60_000))
     return NextResponse.json({ error: "Rate limited" }, { status: 429 })
+
+  const reviewer = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { reviewBlockedAt: true },
+  })
+  if (reviewer?.reviewBlockedAt)
+    return NextResponse.json(
+      { error: "Your account is blocked from posting reviews." },
+      { status: 403 }
+    )
 
   const formData = await req.formData()
   const files = formData
@@ -93,28 +104,17 @@ export async function POST(req: NextRequest) {
       { status: 404 }
     )
 
-  const results = await Promise.allSettled(
-    files.map((file) => uploadReviewPhoto(file))
-  )
-  const failed = results.find(
-    (result): result is PromiseRejectedResult => result.status === "rejected"
-  )
-  const uploads = results.flatMap((result) =>
-    result.status === "fulfilled" ? [result.value] : []
-  )
-  const cleanup = () => cleanUpUploads(uploads.map(({ remove }) => remove))
-  if (failed) {
-    await cleanup()
+  let uploads: Awaited<ReturnType<typeof uploadReviewPhotos>>
+  try {
+    uploads = await uploadReviewPhotos(files)
+  } catch (error) {
     return NextResponse.json(
-      {
-        error:
-          failed.reason instanceof Error
-            ? failed.reason.message
-            : "Photo upload failed",
-      },
+      { error: error instanceof Error ? error.message : "Photo upload failed" },
       { status: 400 }
     )
   }
+  const cleanup = () => cleanUpUploads(uploads.map(({ remove }) => remove))
+  const flaggedWords = findBadWords(`${title}\n${comment}`)
 
   const review = await prisma
     .$transaction(async (tx) => {
@@ -136,6 +136,8 @@ export async function POST(req: NextRequest) {
           beachId,
           accommodationId,
           status: "APPROVED",
+          flagged: flaggedWords.length > 0,
+          flaggedWords,
         } as never,
       })
       if (beachId) {

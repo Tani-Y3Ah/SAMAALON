@@ -1,8 +1,11 @@
 // @vitest-environment node
+import { createHash } from "node:crypto"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   saveUploadedFile,
   uploadReviewPhoto,
+  uploadReviewPhotos,
+  validateUpload,
   withUploadedFiles,
 } from "../upload"
 
@@ -21,6 +24,15 @@ describe("Supabase uploads", () => {
   const jpeg = new File(
     [new Uint8Array([0xff, 0xd8, 0xff, 0xe0])],
     "photo.other",
+    { type: "image/jpeg" }
+  )
+  const jpegBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x01])
+  const jpegB = new File([jpegBytes], "same-image-different-name.jpg", {
+    type: "image/jpeg",
+  })
+  const jpegC = new File(
+    [new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x02])],
+    "different.jpg",
     { type: "image/jpeg" }
   )
   const invalid = new File(["not an image"], "photo.jpg", {
@@ -96,13 +108,84 @@ describe("Supabase uploads", () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it("computes a SHA-256 content hash from the validated file bytes", async () => {
+    const prepared = await validateUpload(jpegB)
+    expect(prepared.contentHash).toBe(
+      createHash("sha256").update(jpegBytes).digest("hex")
+    )
+    const renamed = await validateUpload(jpegB)
+    const different = await validateUpload(jpegC)
+    expect(renamed.contentHash).toBe(prepared.contentHash)
+    expect(different.contentHash).not.toBe(prepared.contentHash)
+  })
+
+  it("rejects duplicate content within one upload batch before uploading", async () => {
+    const fetchMock = mockSupabase()
+    vi.stubGlobal("fetch", fetchMock)
+    const save = vi.fn()
+    await expect(withUploadedFiles([jpegB, jpegB], save)).rejects.toThrow(
+      "same image more than once"
+    )
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it("rejects an upload whose content hash already exists in the gallery before uploading", async () => {
+    const fetchMock = mockSupabase()
+    vi.stubGlobal("fetch", fetchMock)
+    const existing = await validateUpload(jpegB)
+    const save = vi.fn()
+    await expect(
+      withUploadedFiles([jpegB], save, {
+        existingHashes: [existing.contentHash],
+      })
+    ).rejects.toThrow("already in the gallery")
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it("allows visually similar but different images with different hashes", async () => {
+    vi.stubGlobal("fetch", mockSupabase())
+    const uploads = await withUploadedFiles(
+      [jpegB, jpegC],
+      async (_urls, images) => images.map((image) => image.contentHash)
+    )
+    expect(new Set(uploads).size).toBe(2)
+  })
+
+  it("passes content hashes to persistence and reports them", async () => {
+    vi.stubGlobal("fetch", mockSupabase())
+    const result = await withUploadedFiles([jpegB], async (urls, images) => ({
+      urls,
+      images,
+    }))
+    const expected = (await validateUpload(jpegB)).contentHash
+    expect(result.urls).toHaveLength(1)
+    expect(result.images[0].contentHash).toBe(expected)
+  })
+
+  it("rejects duplicate review photos within one submission before uploading", async () => {
+    const fetchMock = mockSupabase()
+    vi.stubGlobal("fetch", fetchMock)
+    await expect(uploadReviewPhotos([jpegB, jpegB])).rejects.toThrow(
+      "same photo more than once"
+    )
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it("allows the same photo content across separate review submissions", async () => {
+    vi.stubGlobal("fetch", mockSupabase())
+    await expect(uploadReviewPhotos([jpegB])).resolves.toHaveLength(1)
+    await expect(uploadReviewPhotos([jpegB])).resolves.toHaveLength(1)
+  })
+
   it("removes uploaded images if persistence fails and preserves the original error", async () => {
     const fetchMock = mockSupabase()
     vi.stubGlobal("fetch", fetchMock)
     const existing = await saveUploadedFile(jpeg)
     const error = new Error("Database unavailable")
     await expect(
-      withUploadedFiles([jpeg, jpeg], async (urls) => {
+      withUploadedFiles([jpegB, jpegC], async (urls) => {
         expect(urls).toHaveLength(2)
         throw error
       })
@@ -137,7 +220,7 @@ describe("Supabase uploads", () => {
         })
       })
     )
-    const pending = withUploadedFiles([jpeg, jpeg], async (urls) => urls)
+    const pending = withUploadedFiles([jpegB, jpegC], async (urls) => urls)
     await vi.waitFor(() => expect(release).toHaveLength(2))
     release.forEach((resolve) => resolve())
     await expect(pending).resolves.toHaveLength(2)
@@ -163,7 +246,7 @@ describe("Supabase uploads", () => {
     )
     vi.stubGlobal("fetch", fetchMock)
     const save = vi.fn()
-    await expect(withUploadedFiles([jpeg, jpeg], save)).rejects.toThrow(
+    await expect(withUploadedFiles([jpegB, jpegC], save)).rejects.toThrow(
       "Photo upload failed: Upload rejected"
     )
     expect(save).not.toHaveBeenCalled()

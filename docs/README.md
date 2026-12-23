@@ -25,7 +25,7 @@ Planning notes from earlier work live in [`superpowers/plans/`](./superpowers/pl
 The app is implemented beyond the planning baseline:
 
 - Next.js 16 App Router + React 19 + TypeScript + Tailwind CSS v4.
-- PostgreSQL + Prisma 7, local Postgres via Docker Compose (`Makefile`: `make install`, `make dev`, `make stop`).
+- PostgreSQL + Prisma 7, local Postgres via Docker Compose (`Makefile`: `make dev`, `make stop`, `make help`).
 - Google sign-in via Auth.js v5; a single `ADMIN_EMAIL` account receives `ADMIN` role and can access `/admin` (verified server-side in `middleware.ts`).
 - Public beaches, accommodations, blog, favorites, profile, and dedicated review pages with 1–5 ratings, visited month/year, travel type, title, text, up to 5 photos, immediate approval, and review cards shared between public pages and the profile.
 - Photo mosaics + shared fullscreen lightbox (`components/ui/Lightbox.tsx`) for detail galleries and room-type cards; multi-photo carousels on listing cards.

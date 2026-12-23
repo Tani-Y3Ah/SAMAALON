@@ -11,6 +11,7 @@ import { RatingSummary } from "@/components/reviews/RatingSummary"
 import { TravelerPhotos } from "@/components/reviews/TravelerPhotos"
 import { AccommodationCard } from "@/components/accommodations/AccommodationCard"
 import { PhotoGallery } from "@/components/ui/PhotoGallery"
+import { Clock, Leaf, MapPin, Phone } from "lucide-react"
 import { StarDots } from "@/components/ui/StarDots"
 
 export default async function BeachDetailPage({
@@ -96,9 +97,10 @@ export default async function BeachDetailPage({
                     href={beach.googleMapsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="rounded-full bg-[#1C2A28] px-3.5 py-1.5 font-bold text-white transition-colors hover:bg-[#2D6A4F]"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#1C2A28] px-3.5 py-1.5 font-bold text-white transition-colors hover:bg-[#2D6A4F]"
                   >
-                    📍 Open in Google Maps ↗
+                    <MapPin className="h-3.5 w-3.5" aria-hidden />
+                    Open in Google Maps
                   </a>
                 ) : null}
               </div>
@@ -141,7 +143,11 @@ export default async function BeachDetailPage({
                       key={ba.amenityId}
                       className="flex items-center gap-1.5 rounded-full border border-[#1C2A28]/10 bg-white px-4 py-2 text-xs font-semibold text-[#1C2A28] shadow-sm"
                     >
-                      🌿 {ba.amenity.name}
+                      <Leaf
+                        className="h-3.5 w-3.5 text-[#2D6A4F]"
+                        aria-hidden
+                      />
+                      {ba.amenity.name}
                     </span>
                   ))}
                 </div>
@@ -170,8 +176,9 @@ export default async function BeachDetailPage({
                   <span className="block text-[10px] font-semibold tracking-wider text-[#5A6B68] uppercase">
                     Opening Hours
                   </span>
-                  <span className="mt-0.5 block font-bold text-[#1C2A28]">
-                    🕒 {beach.openingHours}
+                  <span className="mt-0.5 inline-flex items-center gap-1.5 font-bold text-[#1C2A28]">
+                    <Clock className="h-3.5 w-3.5 text-[#5A6B68]" aria-hidden />
+                    {beach.openingHours}
                   </span>
                 </div>
               )}
@@ -181,8 +188,9 @@ export default async function BeachDetailPage({
                   <span className="block text-[10px] font-semibold tracking-wider text-[#5A6B68] uppercase">
                     Contact Details
                   </span>
-                  <span className="mt-0.5 block font-bold text-[#1C2A28]">
-                    📞 {beach.contactInfo}
+                  <span className="mt-0.5 inline-flex items-center gap-1.5 font-bold text-[#1C2A28]">
+                    <Phone className="h-3.5 w-3.5 text-[#5A6B68]" aria-hidden />
+                    {beach.contactInfo}
                   </span>
                 </div>
               )}

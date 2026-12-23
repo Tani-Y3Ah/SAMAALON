@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { Check } from "lucide-react"
 import { validateRemoteImageUrl } from "@/lib/imageUrl"
 import { ImageUploadField } from "@/components/admin/ImageUploadField"
 import { SubmitButton } from "@/components/admin/SubmitButton"
@@ -67,7 +68,9 @@ function RemotePreview({ url }: { url: string }) {
       {status === "error" && (
         <span className="text-xs text-red-600">Unable to load image</span>
       )}
-      {status === "ok" && <span className="text-xs text-green-600">✓</span>}
+      {status === "ok" && (
+        <Check className="h-3.5 w-3.5 text-green-600" aria-hidden />
+      )}
     </div>
   )
 }
