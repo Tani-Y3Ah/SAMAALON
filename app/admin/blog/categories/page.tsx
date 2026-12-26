@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma"
 import { revalidatePath } from "next/cache"
 import { redirectWithNotice } from "@/lib/adminNotice"
 import { blogCategorySchema } from "@/lib/validations/blog"
+import { AdminCreateModal } from "@/components/admin/AdminCreateModal"
 
 async function createCategory(formData: FormData) {
   "use server"
@@ -55,31 +56,31 @@ export default async function BlogCategoriesPage() {
   })
   return (
     <div>
-      <h1 className="text-xl font-bold">Manage Blog Categories</h1>
-      <form
-        action={createCategory}
-        className="mt-4 flex flex-col gap-2 rounded-lg border p-4 sm:flex-row"
-      >
-        <input
-          name="name"
-          placeholder="Name *"
-          required
-          className="flex-1 rounded border px-2 py-1 text-sm"
-        />
-        <input
-          name="slug"
-          placeholder="slug *"
-          required
-          pattern="[a-z0-9-]+"
-          className="flex-1 rounded border px-2 py-1 text-sm"
-        />
-        <button
-          type="submit"
-          className="bg-primary text-primary-foreground rounded px-3 py-1 text-sm"
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-xl font-bold">Manage Blog Categories</h1>
+        <AdminCreateModal
+          triggerLabel="Create Category"
+          title="Create Category"
+          submitLabel="Create Category"
+          action={createCategory}
         >
-          Create
-        </button>
-      </form>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              name="name"
+              placeholder="Name *"
+              required
+              className="flex-1 rounded border px-2 py-1 text-sm"
+            />
+            <input
+              name="slug"
+              placeholder="slug *"
+              required
+              pattern="[a-z0-9-]+"
+              className="flex-1 rounded border px-2 py-1 text-sm"
+            />
+          </div>
+        </AdminCreateModal>
+      </div>
       <div className="mt-6 space-y-2">
         {categories.map((c) => (
           <div

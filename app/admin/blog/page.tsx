@@ -7,6 +7,7 @@ import { blogPostSchema } from "@/lib/validations/blog"
 import { searchParamsSchema } from "@/lib/validations/search"
 import { Button } from "@/components/ui/button"
 import { AdminSearchAutocomplete } from "@/components/admin/AdminSearchAutocomplete"
+import { AdminCreateModal } from "@/components/admin/AdminCreateModal"
 
 async function createPost(formData: FormData) {
   "use server"
@@ -155,64 +156,62 @@ export default async function AdminBlogPage({
   ])
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-xl font-bold">Manage Blog Posts</h1>
-        <Link
-          href="/admin/blog/categories"
-          className="text-primary text-xs hover:underline"
-        >
-          Manage Categories →
-        </Link>
-      </div>
-      <form
-        action={createPost}
-        className="mt-4 grid gap-2 rounded-lg border p-4"
-      >
-        <div className="grid gap-2 sm:grid-cols-3">
-          <input
-            name="title"
-            placeholder="Title *"
-            required
-            className="rounded border px-2 py-1 text-sm"
-          />
-          <input
-            name="slug"
-            placeholder="slug *"
-            required
-            pattern="[a-z0-9-]+"
-            className="rounded border px-2 py-1 text-sm"
-          />
-          <select
-            name="categoryId"
-            className="rounded border px-2 py-1 text-sm"
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+          <AdminCreateModal
+            triggerLabel="Create Post"
+            title="Create Post"
+            submitLabel="Create Post"
+            action={createPost}
           >
-            <option value="">No Category</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+            <div className="grid gap-2 sm:grid-cols-3">
+              <input
+                name="title"
+                placeholder="Title *"
+                required
+                className="rounded border px-2 py-1 text-sm"
+              />
+              <input
+                name="slug"
+                placeholder="slug *"
+                required
+                pattern="[a-z0-9-]+"
+                className="rounded border px-2 py-1 text-sm"
+              />
+              <select
+                name="categoryId"
+                className="rounded border px-2 py-1 text-sm"
+              >
+                <option value="">No Category</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <textarea
+              name="content"
+              placeholder="Content *"
+              required
+              className="rounded border px-2 py-1 text-sm"
+              rows={2}
+            />
+            <input
+              name="featuredImage"
+              placeholder="Featured Image URL https://..."
+              className="rounded border px-2 py-1 text-sm"
+            />
+          </AdminCreateModal>
+          <Link
+            href="/admin/blog/categories"
+            className="text-primary text-center text-xs hover:underline sm:text-left"
+          >
+            Manage Categories →
+          </Link>
         </div>
-        <textarea
-          name="content"
-          placeholder="Content *"
-          required
-          className="rounded border px-2 py-1 text-sm"
-          rows={2}
-        />
-        <input
-          name="featuredImage"
-          placeholder="Featured Image URL https://..."
-          className="rounded border px-2 py-1 text-sm"
-        />
-        <button
-          type="submit"
-          className="bg-primary text-primary-foreground rounded px-3 py-2 text-sm"
-        >
-          Create Post
-        </button>
-      </form>
+      </div>
       <form
         method="GET"
         className="mt-4 grid gap-2 sm:flex sm:flex-wrap sm:items-center"
@@ -226,7 +225,7 @@ export default async function AdminBlogPage({
         <select
           name="categoryId"
           defaultValue={categoryId ?? ""}
-          className="border-input h-8 rounded-lg border bg-transparent px-2.5 text-sm"
+          className="border-input h-8 w-full rounded-lg border bg-transparent px-2.5 text-sm sm:w-auto"
         >
           <option value="">All Categories</option>
           {categories.map((c) => (
@@ -238,18 +237,18 @@ export default async function AdminBlogPage({
         <select
           name="published"
           defaultValue={published ?? ""}
-          className="border-input h-8 rounded-lg border bg-transparent px-2.5 text-sm"
+          className="border-input h-8 w-full rounded-lg border bg-transparent px-2.5 text-sm sm:w-auto"
         >
           <option value="">All Status</option>
           <option value="true">Published</option>
           <option value="false">Draft</option>
         </select>
-        <Button type="submit" variant="outline" size="sm">
+        <Button type="submit" variant="outline" className="w-full sm:w-auto">
           Search
         </Button>
         <a
           href="/admin/blog"
-          className="hover:bg-muted inline-flex h-7 items-center justify-center rounded-md border px-2.5 text-xs"
+          className="hover:bg-muted inline-flex h-8 w-full items-center justify-center rounded-md border px-2.5 text-xs sm:w-auto"
         >
           Clear
         </a>

@@ -6,6 +6,7 @@ import { beachSchema } from "@/lib/validations/beach"
 import { searchParamsSchema } from "@/lib/validations/search"
 import { Button } from "@/components/ui/button"
 import { AdminSearchAutocomplete } from "@/components/admin/AdminSearchAutocomplete"
+import { AdminCreateModal } from "@/components/admin/AdminCreateModal"
 
 async function createBeach(formData: FormData) {
   "use server"
@@ -128,112 +129,110 @@ export default async function AdminBeachesPage({
   ])
   return (
     <div>
-      <h1 className="text-xl font-bold">Manage Beaches</h1>
-      <form
-        action={createBeach}
-        className="mt-4 grid gap-2 rounded-lg border p-4"
-      >
-        <div className="grid gap-2 sm:grid-cols-3">
-          <input
-            name="name"
-            placeholder="Name *"
-            required
-            className="rounded border px-2 py-1 text-sm"
-          />
-          <input
-            name="slug"
-            placeholder="slug-like-this *"
-            required
-            pattern="[a-z0-9-]+"
-            className="rounded border px-2 py-1 text-sm"
-          />
-          <input
-            name="location"
-            placeholder="Location *"
-            required
-            className="rounded border px-2 py-1 text-sm"
-          />
-        </div>
-        <textarea
-          name="description"
-          placeholder="Description *"
-          required
-          className="rounded border px-2 py-1 text-sm"
-          rows={2}
-        />
-        <div className="grid gap-2 sm:grid-cols-4">
-          <input
-            name="entranceFee"
-            placeholder="Entrance Fee (e.g. 250)"
-            type="number"
-            step="0.01"
-            className="rounded border px-2 py-1 text-sm"
-          />
-          <input
-            name="openingHours"
-            placeholder="Opening Hours (e.g. 6AM-5PM)"
-            className="rounded border px-2 py-1 text-sm"
-          />
-          <input
-            name="contactInfo"
-            placeholder="Contact Info"
-            className="rounded border px-2 py-1 text-sm"
-          />
-          <input
-            name="googleMapsUrl"
-            placeholder="Google Maps URL https://..."
-            className="rounded border px-2 py-1 text-sm"
-          />
-        </div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <input
-            name="latitude"
-            placeholder="Latitude (e.g. 7.0907)"
-            type="number"
-            step="any"
-            className="rounded border px-2 py-1 text-sm"
-          />
-          <input
-            name="longitude"
-            placeholder="Longitude (e.g. 125.6957)"
-            type="number"
-            step="any"
-            className="rounded border px-2 py-1 text-sm"
-          />
-        </div>
-        {amenities.length > 0 ? (
-          <div>
-            <p className="mb-1 text-xs font-medium">Amenities</p>
-            <div className="flex flex-wrap gap-2">
-              {amenities.map((a) => (
-                <label
-                  key={a.id}
-                  className="flex items-center gap-1 rounded border px-2 py-1 text-xs"
-                >
-                  <input type="checkbox" name="amenities" value={a.id} />
-                  {a.name}
-                </label>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <p className="text-muted-foreground text-xs">
-            No amenities seeded — add via `Amenity` table or use Beach.amenities
-            array later.
-          </p>
-        )}
-        <input
-          name="photos"
-          placeholder="Photo URLs comma-separated (https://... , https://...)"
-          className="rounded border px-2 py-1 text-sm"
-        />
-        <button
-          type="submit"
-          className="bg-primary text-primary-foreground rounded px-3 py-2 text-sm"
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-xl font-bold">Manage Beaches</h1>
+        <AdminCreateModal
+          triggerLabel="Create Beach"
+          title="Create Beach"
+          submitLabel="Create Beach"
+          action={createBeach}
         >
-          Create Beach
-        </button>
-      </form>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <input
+              name="name"
+              placeholder="Name *"
+              required
+              className="rounded border px-2 py-1 text-sm"
+            />
+            <input
+              name="slug"
+              placeholder="slug-like-this *"
+              required
+              pattern="[a-z0-9-]+"
+              className="rounded border px-2 py-1 text-sm"
+            />
+            <input
+              name="location"
+              placeholder="Location *"
+              required
+              className="rounded border px-2 py-1 text-sm"
+            />
+          </div>
+          <textarea
+            name="description"
+            placeholder="Description *"
+            required
+            className="rounded border px-2 py-1 text-sm"
+            rows={2}
+          />
+          <div className="grid gap-2 sm:grid-cols-4">
+            <input
+              name="entranceFee"
+              placeholder="Entrance Fee (e.g. 250)"
+              type="number"
+              step="0.01"
+              className="rounded border px-2 py-1 text-sm"
+            />
+            <input
+              name="openingHours"
+              placeholder="Opening Hours (e.g. 6AM-5PM)"
+              className="rounded border px-2 py-1 text-sm"
+            />
+            <input
+              name="contactInfo"
+              placeholder="Contact Info"
+              className="rounded border px-2 py-1 text-sm"
+            />
+            <input
+              name="googleMapsUrl"
+              placeholder="Google Maps URL https://..."
+              className="rounded border px-2 py-1 text-sm"
+            />
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <input
+              name="latitude"
+              placeholder="Latitude (e.g. 7.0907)"
+              type="number"
+              step="any"
+              className="rounded border px-2 py-1 text-sm"
+            />
+            <input
+              name="longitude"
+              placeholder="Longitude (e.g. 125.6957)"
+              type="number"
+              step="any"
+              className="rounded border px-2 py-1 text-sm"
+            />
+          </div>
+          {amenities.length > 0 ? (
+            <div>
+              <p className="mb-1 text-xs font-medium">Amenities</p>
+              <div className="flex flex-wrap gap-2">
+                {amenities.map((a) => (
+                  <label
+                    key={a.id}
+                    className="flex items-center gap-1 rounded border px-2 py-1 text-xs"
+                  >
+                    <input type="checkbox" name="amenities" value={a.id} />
+                    {a.name}
+                  </label>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-xs">
+              No amenities seeded — add via `Amenity` table or use
+              Beach.amenities array later.
+            </p>
+          )}
+          <input
+            name="photos"
+            placeholder="Photo URLs comma-separated (https://... , https://...)"
+            className="rounded border px-2 py-1 text-sm"
+          />
+        </AdminCreateModal>
+      </div>
       <form
         method="GET"
         className="mt-4 grid gap-2 sm:flex sm:flex-wrap sm:items-center"
@@ -244,12 +243,12 @@ export default async function AdminBeachesPage({
           placeholder="Search name, slug, or location..."
           entity="beaches"
         />
-        <Button type="submit" variant="outline" size="sm">
+        <Button type="submit" variant="outline" className="w-full sm:w-auto">
           Search
         </Button>
         <a
           href="/admin/beaches"
-          className="hover:bg-muted inline-flex h-7 items-center justify-center rounded-md border px-2.5 text-xs"
+          className="hover:bg-muted inline-flex h-8 w-full items-center justify-center rounded-md border px-2.5 text-xs sm:w-auto"
         >
           Clear
         </a>

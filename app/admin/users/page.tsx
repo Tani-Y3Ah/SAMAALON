@@ -171,21 +171,24 @@ export default async function AdminUsersPage({
           Blocking a reviewer rejects all of their existing reviews and prevents
           them from submitting new ones.
         </p>
-        <form method="GET" className="mt-4 flex flex-wrap gap-2">
+        <form
+          method="GET"
+          className="mt-4 grid gap-2 sm:flex sm:flex-wrap sm:items-center"
+        >
           <Input
             name="q"
             defaultValue={q ?? ""}
             placeholder="Search name or email..."
-            className="max-w-sm bg-white"
+            className="w-full bg-white sm:w-auto sm:max-w-sm sm:flex-1"
           />
-          <Button type="submit" variant="outline" size="sm">
+          <Button type="submit" variant="outline" className="w-full sm:w-auto">
             <Search className="h-3.5 w-3.5" aria-hidden />
             Search
           </Button>
           {q ? (
             <a
               href="/admin/users"
-              className="hover:bg-muted inline-flex h-7 items-center justify-center rounded-md border px-2.5 text-xs"
+              className="hover:bg-muted inline-flex h-8 w-full items-center justify-center rounded-md border px-2.5 text-xs sm:w-auto"
             >
               Clear
             </a>
