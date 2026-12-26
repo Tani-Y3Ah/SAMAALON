@@ -13,51 +13,22 @@ async function blockReviewer(formData: FormData) {
   const reason = String(formData.get("reason") ?? "").trim() || null
   if (!userId) return
 
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    include: {
-      reviews: {
-        select: {
-          beachId: true,
-          beach: { select: { slug: true } },
-          accommodationId: true,
-          accommodation: { select: { slug: true } },
-        },
+  const affected = await prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE
+    `
+    if (locked.length === 0) return null
+
+    const reviews = await tx.review.findMany({
+      where: { userId, status: "APPROVED" },
+      select: {
+        beachId: true,
+        beach: { select: { slug: true } },
+        accommodationId: true,
+        accommodation: { select: { slug: true } },
       },
-    },
-  })
-  if (!user) return
+    })
 
-  const beachIds = [
-    ...new Set(
-      user.reviews
-        .map((r) => r.beachId)
-        .filter((id): id is string => Boolean(id))
-    ),
-  ]
-  const accommodationIds = [
-    ...new Set(
-      user.reviews
-        .map((r) => r.accommodationId)
-        .filter((id): id is string => Boolean(id))
-    ),
-  ]
-  const beachSlugs = [
-    ...new Set(
-      user.reviews
-        .map((r) => r.beach?.slug)
-        .filter((s): s is string => Boolean(s))
-    ),
-  ]
-  const accommodationSlugs = [
-    ...new Set(
-      user.reviews
-        .map((r) => r.accommodation?.slug)
-        .filter((s): s is string => Boolean(s))
-    ),
-  ]
-
-  await prisma.$transaction(async (tx) => {
     await tx.user.update({
       where: { id: userId },
       data: {
@@ -75,7 +46,22 @@ async function blockReviewer(formData: FormData) {
         moderatedAt: new Date(),
       },
     })
+
+    const beachIds = [
+      ...new Set(
+        reviews.map((r) => r.beachId).filter((id): id is string => Boolean(id))
+      ),
+    ].sort()
+    const accommodationIds = [
+      ...new Set(
+        reviews
+          .map((r) => r.accommodationId)
+          .filter((id): id is string => Boolean(id))
+      ),
+    ].sort()
+
     for (const beachId of beachIds) {
+      await tx.$queryRaw`SELECT id FROM "Beach" WHERE id = ${beachId} FOR UPDATE`
       const agg = await tx.review.aggregate({
         where: { beachId, status: "APPROVED" },
         _avg: { rating: true },
@@ -90,6 +76,7 @@ async function blockReviewer(formData: FormData) {
       })
     }
     for (const accommodationId of accommodationIds) {
+      await tx.$queryRaw`SELECT id FROM "Accommodation" WHERE id = ${accommodationId} FOR UPDATE`
       const agg = await tx.review.aggregate({
         where: { accommodationId, status: "APPROVED" },
         _avg: { rating: true },
@@ -103,15 +90,33 @@ async function blockReviewer(formData: FormData) {
         },
       })
     }
+
+    return {
+      beachSlugs: [
+        ...new Set(
+          reviews
+            .map((r) => r.beach?.slug)
+            .filter((slug): slug is string => Boolean(slug))
+        ),
+      ],
+      accommodationSlugs: [
+        ...new Set(
+          reviews
+            .map((r) => r.accommodation?.slug)
+            .filter((slug): slug is string => Boolean(slug))
+        ),
+      ],
+    }
   })
+  if (!affected) return
 
   revalidatePath("/admin/users")
   revalidatePath("/admin/reviews")
   revalidatePath("/beaches")
   revalidatePath("/accommodations")
   revalidatePath("/")
-  for (const slug of beachSlugs) revalidatePath(`/beaches/${slug}`)
-  for (const slug of accommodationSlugs)
+  for (const slug of affected.beachSlugs) revalidatePath(`/beaches/${slug}`)
+  for (const slug of affected.accommodationSlugs)
     revalidatePath(`/accommodations/${slug}`)
 }
 

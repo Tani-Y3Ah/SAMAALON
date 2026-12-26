@@ -81,8 +81,9 @@ async function updateRoomType(formData: FormData) {
     await withUploadedFiles(
       formData.getAll("newUploadedFiles"),
       async (_localUrls, uploads) => {
+        const addsPhotos = newRemoteUrls.length > 0 || uploads.length > 0
         const addedImages = [
-          ...(keptLegacy && legacyUrl
+          ...(keptLegacy && legacyUrl && addsPhotos
             ? [{ url: legacyUrl, contentHash: null }]
             : []),
           ...newRemoteUrls.map((url) => ({ url, contentHash: null })),

@@ -19,6 +19,12 @@ describe("profanity detection", () => {
     )
   })
 
+  it("matches elongated words with doubled consonants", () => {
+    expect(findBadWords("what an asssshole")).toContain("asshole")
+    expect(findBadWords("that is bullllshit")).toContain("bullshit")
+    expect(findBadWords("as a classic assistant")).toEqual([])
+  })
+
   it("does not flag benign words that merely contain a bad word", () => {
     expect(findBadWords("A classic beach with mango shakes and puto")).toEqual(
       []

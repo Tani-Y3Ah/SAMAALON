@@ -35,11 +35,9 @@ export async function POST(req: NextRequest) {
     where: { id: userId },
     select: { reviewBlockedAt: true },
   })
+  const blockedMessage = "Your account is blocked from posting reviews."
   if (reviewer?.reviewBlockedAt)
-    return NextResponse.json(
-      { error: "Your account is blocked from posting reviews." },
-      { status: 403 }
-    )
+    return NextResponse.json({ error: blockedMessage }, { status: 403 })
 
   const formData = await req.formData()
   const files = formData
@@ -118,6 +116,11 @@ export async function POST(req: NextRequest) {
 
   const review = await prisma
     .$transaction(async (tx) => {
+      const lockedReviewer = await tx.$queryRaw<
+        { reviewBlockedAt: Date | null }[]
+      >`SELECT "reviewBlockedAt" FROM "User" WHERE id = ${userId} FOR UPDATE`
+      if (!lockedReviewer.length) throw new Error("Review user not found")
+      if (lockedReviewer[0].reviewBlockedAt) throw new Error("REVIEW_BLOCKED")
       // Lock the target so concurrent approvals cannot overwrite each other's aggregate counts.
       if (beachId) {
         await tx.$queryRaw`SELECT id FROM "Beach" WHERE id = ${beachId} FOR UPDATE`
@@ -172,8 +175,13 @@ export async function POST(req: NextRequest) {
     })
     .catch(async (error: unknown) => {
       await cleanup()
+      if (error instanceof Error && error.message === "REVIEW_BLOCKED")
+        return null
       throw error
     })
+
+  if (!review)
+    return NextResponse.json({ error: blockedMessage }, { status: 403 })
 
   revalidatePath("/")
   revalidatePath("/admin/reviews")
