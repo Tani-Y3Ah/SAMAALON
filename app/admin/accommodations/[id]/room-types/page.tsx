@@ -140,9 +140,9 @@ export default async function RoomTypesPage({
         {roomTypes.map((r) => (
           <div
             key={r.id}
-            className="flex items-center justify-between rounded border px-3 py-2 text-sm"
+            className="flex flex-col gap-2 rounded border px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between"
           >
-            <span>
+            <span className="min-w-0 break-words">
               {r.name} — ₱{String(r.price)} —{" "}
               {r.maxGuests ? `${r.maxGuests} guests` : "—"} —{" "}
               {r.amenities ?? ""}
@@ -154,7 +154,7 @@ export default async function RoomTypesPage({
                 </span>
               ) : null}
             </span>
-            <div className="flex gap-1">
+            <div className="flex flex-wrap gap-1">
               <Link
                 href={`/admin/accommodations/${accommodationId}/room-types/${r.id}/edit`}
                 className="hover:bg-muted rounded border px-2 py-1 text-xs"

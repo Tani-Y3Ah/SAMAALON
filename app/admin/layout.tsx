@@ -1,17 +1,9 @@
 import { auth } from "@/lib/auth"
 import { redirect } from "next/navigation"
 import Link from "next/link"
-import {
-  ArrowLeft,
-  Hotel,
-  LayoutDashboard,
-  LockKeyhole,
-  Newspaper,
-  Star,
-  Umbrella,
-  Users,
-} from "lucide-react"
+import { LockKeyhole } from "lucide-react"
 import { Suspense } from "react"
+import { AdminSidebar } from "@/components/admin/AdminSidebar"
 import { AdminToast } from "@/components/admin/AdminToast"
 
 export default async function AdminLayout({
@@ -49,117 +41,12 @@ export default async function AdminLayout({
   }
 
   return (
-    <div className="flex min-h-screen bg-[#FAF8F5]">
-      {/* Dark Sidebar — Desktop */}
-      <aside className="flex hidden w-64 flex-col justify-between bg-[#1C2A28] p-6 text-white md:flex">
-        <div className="space-y-6">
-          <div>
-            <Link
-              href="/"
-              className="font-serif text-xl font-bold tracking-[0.25em] text-white"
-            >
-              SAMAALON
-            </Link>
-            <span className="mt-1 block text-[10px] font-bold tracking-widest text-[#E07A5F] uppercase">
-              Admin Workspace
-            </span>
-          </div>
-
-          <Link
-            href="/"
-            className="flex w-full items-center gap-2 rounded-lg bg-white/10 px-3 py-2.5 text-sm font-bold tracking-wider text-white uppercase transition-colors hover:bg-white/15"
-          >
-            <ArrowLeft className="h-4 w-4 flex-shrink-0" />
-            Back to Main Site
-          </Link>
-
-          <nav className="space-y-2 text-xs font-semibold tracking-wider uppercase">
-            <Link
-              href="/admin"
-              className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 transition-colors hover:bg-[#2D6A4F]"
-            >
-              <LayoutDashboard className="h-4 w-4 shrink-0" aria-hidden />
-              Dashboard
-            </Link>
-            <Link
-              href="/admin/beaches"
-              className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 transition-colors hover:bg-[#2D6A4F]"
-            >
-              <Umbrella className="h-4 w-4 shrink-0" aria-hidden />
-              Beaches &amp; Coves
-            </Link>
-            <Link
-              href="/admin/accommodations"
-              className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 transition-colors hover:bg-[#2D6A4F]"
-            >
-              <Hotel className="h-4 w-4 shrink-0" aria-hidden />
-              Accommodations
-            </Link>
-            <Link
-              href="/admin/blog"
-              className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 transition-colors hover:bg-[#2D6A4F]"
-            >
-              <Newspaper className="h-4 w-4 shrink-0" aria-hidden />
-              Travel Blog
-            </Link>
-            <Link
-              href="/admin/reviews"
-              className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 transition-colors hover:bg-[#2D6A4F]"
-            >
-              <Star className="h-4 w-4 shrink-0" aria-hidden />
-              Review Moderation
-            </Link>
-            <Link
-              href="/admin/users"
-              className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 transition-colors hover:bg-[#2D6A4F]"
-            >
-              <Users className="h-4 w-4 shrink-0" aria-hidden />
-              Reviewers
-            </Link>
-          </nav>
-        </div>
-
-        <div className="border-t border-white/10 pt-6 text-[11px] text-white/60">
-          <span>Samaalon Admin v1.0</span>
-        </div>
-      </aside>
+    <div className="flex min-h-screen flex-col bg-[#FAF8F5] md:flex-row">
+      <AdminSidebar />
 
       {/* Main Content Area */}
-      <div className="flex flex-1 flex-col">
-        {/* Mobile Header Bar */}
-        <header className="bg-[#1C2A28] text-white md:hidden">
-          <div className="flex items-center justify-between p-4">
-            <Link
-              href="/"
-              className="font-serif text-lg font-bold tracking-widest"
-            >
-              SAMAALON ADMIN
-            </Link>
-            <nav className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs">
-              <Link href="/admin" className="hover:underline">
-                Dashboard
-              </Link>
-              <Link href="/admin/beaches" className="hover:underline">
-                Beaches
-              </Link>
-              <Link href="/admin/reviews" className="hover:underline">
-                Reviews
-              </Link>
-              <Link href="/admin/users" className="hover:underline">
-                Reviewers
-              </Link>
-            </nav>
-          </div>
-          <Link
-            href="/"
-            className="flex items-center gap-2 border-t border-white/10 bg-white/5 px-4 py-2.5 text-sm font-bold tracking-wider text-white uppercase transition-colors hover:bg-white/10"
-          >
-            <ArrowLeft className="h-4 w-4 flex-shrink-0" />
-            Back to Main Site
-          </Link>
-        </header>
-
-        <main className="mx-auto w-full max-w-6xl flex-1 p-6 sm:p-10">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6 lg:p-10">
           {children}
         </main>
       </div>

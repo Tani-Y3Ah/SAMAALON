@@ -155,7 +155,7 @@ export default async function AdminBlogPage({
   ])
   return (
     <div>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-bold">Manage Blog Posts</h1>
         <Link
           href="/admin/blog/categories"
@@ -213,7 +213,10 @@ export default async function AdminBlogPage({
           Create Post
         </button>
       </form>
-      <form method="GET" className="mt-4 flex gap-2">
+      <form
+        method="GET"
+        className="mt-4 grid gap-2 sm:flex sm:flex-wrap sm:items-center"
+      >
         <AdminSearchAutocomplete
           name="q"
           defaultValue={q ?? ""}
@@ -267,13 +270,13 @@ export default async function AdminBlogPage({
         {posts.map((p) => (
           <div
             key={p.id}
-            className="flex items-center justify-between rounded border px-3 py-2 text-sm"
+            className="flex flex-col gap-2 rounded border px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between"
           >
-            <span>
+            <span className="min-w-0 break-words">
               {p.title} — {p.slug} — {p.category?.name ?? "No category"} —{" "}
               {p.published ? "Published" : "Draft"}
             </span>
-            <div className="flex gap-1">
+            <div className="flex flex-wrap gap-1">
               <Link
                 href={`/admin/blog/${p.id}/edit`}
                 className="hover:bg-muted rounded border px-2 py-1 text-xs"

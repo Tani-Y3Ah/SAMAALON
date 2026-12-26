@@ -58,7 +58,7 @@ export default async function BlogCategoriesPage() {
       <h1 className="text-xl font-bold">Manage Blog Categories</h1>
       <form
         action={createCategory}
-        className="mt-4 flex gap-2 rounded-lg border p-4"
+        className="mt-4 flex flex-col gap-2 rounded-lg border p-4 sm:flex-row"
       >
         <input
           name="name"
@@ -84,9 +84,9 @@ export default async function BlogCategoriesPage() {
         {categories.map((c) => (
           <div
             key={c.id}
-            className="flex items-center justify-between rounded border px-3 py-2 text-sm"
+            className="flex flex-col gap-2 rounded border px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between"
           >
-            <span>
+            <span className="min-w-0 break-words">
               {c.name} — {c.slug}
             </span>
             <form action={deleteCategory}>
