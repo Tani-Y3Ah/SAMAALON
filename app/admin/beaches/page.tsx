@@ -234,7 +234,10 @@ export default async function AdminBeachesPage({
           Create Beach
         </button>
       </form>
-      <form method="GET" className="mt-4 flex gap-2">
+      <form
+        method="GET"
+        className="mt-4 grid gap-2 sm:flex sm:flex-wrap sm:items-center"
+      >
         <AdminSearchAutocomplete
           name="q"
           defaultValue={q ?? ""}
@@ -261,14 +264,14 @@ export default async function AdminBeachesPage({
         {beaches.map((b) => (
           <div
             key={b.id}
-            className="flex items-center justify-between rounded border px-3 py-2 text-sm"
+            className="flex flex-col gap-2 rounded border px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between"
           >
-            <span>
+            <span className="min-w-0 break-words">
               {b.name} — {b.slug} — {b.location} — ₱
               {String(b.entranceFee ?? "—")} — {b._count.accommodations}{" "}
               accommodations
             </span>
-            <div className="flex gap-1">
+            <div className="flex flex-wrap gap-1">
               <Link
                 href={`/admin/beaches/${b.id}/edit`}
                 className="hover:bg-muted rounded border px-2 py-1 text-xs"
