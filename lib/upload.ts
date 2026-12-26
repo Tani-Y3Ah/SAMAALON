@@ -1,4 +1,11 @@
+import { createHash } from "node:crypto"
 import { uploadStorageImage } from "@/lib/supabaseStorage"
+import {
+  assertUniqueBatchHashes,
+  DUPLICATE_IMAGE_MESSAGE,
+  DUPLICATE_REVIEW_PHOTO_MESSAGE,
+  DuplicateImageError,
+} from "@/lib/imageGallery"
 
 const formats = {
   "image/jpeg": {
@@ -23,13 +30,24 @@ const formats = {
 type ImageType = keyof typeof formats
 type UploadOptions = { maxSize?: number; allowedTypes?: string[] }
 
+export type PreparedUpload = {
+  buffer: Buffer
+  ext: string
+  contentHash: string
+}
+export type UploadedImage = {
+  url: string
+  contentHash: string
+  remove: () => Promise<void>
+}
+
 export async function validateUpload(
   file: Blob,
   {
     maxSize = 5 * 1024 * 1024,
     allowedTypes = Object.keys(formats),
   }: UploadOptions = {}
-) {
+): Promise<PreparedUpload> {
   if (file.size > maxSize) {
     throw new Error(
       `File too large: ${(file.size / 1024 / 1024).toFixed(1)}MB (max ${maxSize / 1024 / 1024}MB)`
@@ -42,7 +60,8 @@ export async function validateUpload(
   const buffer = Buffer.from(await file.arrayBuffer())
   if (!format.matches(buffer))
     throw new Error("File content does not match its image type")
-  return { buffer, ext: format.ext }
+  const contentHash = createHash("sha256").update(buffer).digest("hex")
+  return { buffer, ext: format.ext, contentHash }
 }
 
 export async function cleanUpUploads(cleanups: (() => Promise<void>)[]) {
@@ -55,36 +74,22 @@ export async function cleanUpUploads(cleanups: (() => Promise<void>)[]) {
 }
 
 export async function writeValidatedUpload(
-  prepared: {
-    buffer: Buffer
-    ext: string
-  },
+  prepared: PreparedUpload,
   folder: "admin" | "reviews" = "admin"
-) {
-  return uploadStorageImage(
+): Promise<UploadedImage> {
+  const uploaded = await uploadStorageImage(
     prepared,
     `${folder}/${crypto.randomUUID()}.${prepared.ext}`
   )
+  return { ...uploaded, contentHash: prepared.contentHash }
 }
 
-export async function uploadReviewPhoto(file: File) {
-  return writeValidatedUpload(await validateUpload(file), "reviews")
-}
-
-export async function saveUploadedFile(file: Blob, options?: UploadOptions) {
-  return (await writeValidatedUpload(await validateUpload(file, options))).url
-}
-
-export async function withUploadedFiles<T>(
-  entries: FormDataEntryValue[],
-  save: (urls: string[]) => Promise<T>
-) {
-  const files = entries.filter(
-    (entry): entry is File => entry instanceof File && entry.size > 0
-  )
-  const prepared = await Promise.all(files.map((file) => validateUpload(file)))
+async function uploadPrepared(
+  prepared: PreparedUpload[],
+  folder: "admin" | "reviews"
+): Promise<UploadedImage[]> {
   const results = await Promise.allSettled(
-    prepared.map((file) => writeValidatedUpload(file))
+    prepared.map((file) => writeValidatedUpload(file, folder))
   )
   const uploads = results.flatMap((result) =>
     result.status === "fulfilled" ? [result.value] : []
@@ -96,8 +101,57 @@ export async function withUploadedFiles<T>(
     await cleanUpUploads(uploads.map(({ remove }) => remove))
     throw failed.reason
   }
+  return uploads
+}
+
+export async function uploadReviewPhoto(file: File) {
+  return writeValidatedUpload(await validateUpload(file), "reviews")
+}
+
+export async function uploadReviewPhotos(files: File[]) {
+  const prepared = await Promise.all(files.map((file) => validateUpload(file)))
+  assertUniqueBatchHashes(
+    prepared.map((file) => file.contentHash),
+    DUPLICATE_REVIEW_PHOTO_MESSAGE
+  )
+  return uploadPrepared(prepared, "reviews")
+}
+
+export async function saveUploadedFile(file: Blob, options?: UploadOptions) {
+  return (await writeValidatedUpload(await validateUpload(file, options))).url
+}
+
+type WithUploadedFilesOptions = {
+  existingHashes?: Iterable<string | null | undefined>
+  duplicateMessage?: string
+}
+
+export async function withUploadedFiles<T>(
+  entries: FormDataEntryValue[],
+  save: (urls: string[], uploads: UploadedImage[]) => Promise<T>,
+  options: WithUploadedFilesOptions = {}
+) {
+  const files = entries.filter(
+    (entry): entry is File => entry instanceof File && entry.size > 0
+  )
+  const prepared = await Promise.all(files.map((file) => validateUpload(file)))
+  assertUniqueBatchHashes(prepared.map((file) => file.contentHash))
+  const existingHashes = new Set(
+    [...(options.existingHashes ?? [])].filter((hash): hash is string =>
+      Boolean(hash)
+    )
+  )
+  if (prepared.some((file) => existingHashes.has(file.contentHash))) {
+    throw new DuplicateImageError(
+      options.duplicateMessage ?? DUPLICATE_IMAGE_MESSAGE
+    )
+  }
+  const uploads = await uploadPrepared(prepared, "admin")
   try {
-    return await save(uploads.map(({ url }) => url))
+    return await save(
+      uploads.map(({ url }) => url),
+      uploads
+    )
   } catch (error) {
     await cleanUpUploads(uploads.map(({ remove }) => remove))
     throw error

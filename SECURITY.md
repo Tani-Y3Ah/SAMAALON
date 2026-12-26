@@ -5,10 +5,10 @@
 SAMAALON is a hosted web application, not a versioned library. Security fixes
 are made on the latest `main` branch and deployed to production.
 
-| Version | Supported          |
-| ------- | ------------------ |
+| Version               | Supported          |
+| --------------------- | ------------------ |
 | 0.2.x (latest `main`) | :white_check_mark: |
-| < 0.2.0 | :x:                |
+| < 0.2.0               | :x:                |
 
 Preview deployments and older branches do not receive security updates.
 

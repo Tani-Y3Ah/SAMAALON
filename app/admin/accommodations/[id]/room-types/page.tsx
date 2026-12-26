@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma"
 import { revalidatePath } from "next/cache"
 import { redirectWithNotice } from "@/lib/adminNotice"
 import Link from "next/link"
+import { ImageIcon } from "lucide-react"
 import { roomTypeSchema } from "@/lib/validations/roomType"
 
 async function createRoomType(formData: FormData) {
@@ -145,7 +146,13 @@ export default async function RoomTypesPage({
               {r.name} — ₱{String(r.price)} —{" "}
               {r.maxGuests ? `${r.maxGuests} guests` : "—"} —{" "}
               {r.amenities ?? ""}
-              {r.imageUrl ? ` — 🖼 ${r.imageUrl}` : ""}
+              {r.imageUrl ? (
+                <span className="inline-flex items-center gap-1">
+                  {" "}
+                  — <ImageIcon className="h-3.5 w-3.5" aria-hidden />
+                  <span className="truncate">{r.imageUrl}</span>
+                </span>
+              ) : null}
             </span>
             <div className="flex gap-1">
               <Link

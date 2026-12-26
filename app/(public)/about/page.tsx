@@ -39,13 +39,33 @@ export default function AboutPage() {
               island of Talikud.
             </p>
           </div>
-          <div className="h-72 overflow-hidden rounded-2xl bg-slate-200 shadow-md">
+          <figure className="overflow-hidden rounded-2xl bg-slate-200 shadow-md">
             <img
-              src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80"
-              alt="Samal Aerial Beach"
-              className="h-full w-full object-cover"
+              src="https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Samal_Island.JPG/960px-Samal_Island.JPG"
+              alt="Samal Island shoreline looking toward Talikud Island"
+              className="h-72 w-full object-cover"
             />
-          </div>
+            <figcaption className="bg-white px-3 py-2 text-[10px] text-[#5A6B68]">
+              Photo: Lachlan Fearnley,{" "}
+              <a
+                href="https://creativecommons.org/licenses/by-sa/3.0/"
+                className="underline"
+                target="_blank"
+                rel="noreferrer"
+              >
+                CC BY-SA 3.0
+              </a>
+              , via{" "}
+              <a
+                href="https://commons.wikimedia.org/wiki/File:Samal_Island.JPG"
+                className="underline"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Wikimedia Commons
+              </a>
+            </figcaption>
+          </figure>
         </div>
 
         {/* Step-by-Step Ferry & Getting There */}

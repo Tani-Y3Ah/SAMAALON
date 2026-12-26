@@ -1,7 +1,16 @@
 import { auth } from "@/lib/auth"
 import { redirect } from "next/navigation"
 import Link from "next/link"
-import { ArrowLeft, LockKeyhole } from "lucide-react"
+import {
+  ArrowLeft,
+  Hotel,
+  LayoutDashboard,
+  LockKeyhole,
+  Newspaper,
+  Star,
+  Umbrella,
+  Users,
+} from "lucide-react"
 import { Suspense } from "react"
 import { AdminToast } from "@/components/admin/AdminToast"
 
@@ -67,33 +76,45 @@ export default async function AdminLayout({
           <nav className="space-y-2 text-xs font-semibold tracking-wider uppercase">
             <Link
               href="/admin"
-              className="block rounded-lg px-3 py-2.5 transition-colors hover:bg-[#2D6A4F]"
+              className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 transition-colors hover:bg-[#2D6A4F]"
             >
-              📊 Dashboard
+              <LayoutDashboard className="h-4 w-4 shrink-0" aria-hidden />
+              Dashboard
             </Link>
             <Link
               href="/admin/beaches"
-              className="block rounded-lg px-3 py-2.5 transition-colors hover:bg-[#2D6A4F]"
+              className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 transition-colors hover:bg-[#2D6A4F]"
             >
-              🏖️ Beaches & Coves
+              <Umbrella className="h-4 w-4 shrink-0" aria-hidden />
+              Beaches &amp; Coves
             </Link>
             <Link
               href="/admin/accommodations"
-              className="block rounded-lg px-3 py-2.5 transition-colors hover:bg-[#2D6A4F]"
+              className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 transition-colors hover:bg-[#2D6A4F]"
             >
-              🏨 Accommodations
+              <Hotel className="h-4 w-4 shrink-0" aria-hidden />
+              Accommodations
             </Link>
             <Link
               href="/admin/blog"
-              className="block rounded-lg px-3 py-2.5 transition-colors hover:bg-[#2D6A4F]"
+              className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 transition-colors hover:bg-[#2D6A4F]"
             >
-              📰 Travel Blog
+              <Newspaper className="h-4 w-4 shrink-0" aria-hidden />
+              Travel Blog
             </Link>
             <Link
               href="/admin/reviews"
-              className="block rounded-lg px-3 py-2.5 transition-colors hover:bg-[#2D6A4F]"
+              className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 transition-colors hover:bg-[#2D6A4F]"
             >
-              ⭐ Review Moderation
+              <Star className="h-4 w-4 shrink-0" aria-hidden />
+              Review Moderation
+            </Link>
+            <Link
+              href="/admin/users"
+              className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 transition-colors hover:bg-[#2D6A4F]"
+            >
+              <Users className="h-4 w-4 shrink-0" aria-hidden />
+              Reviewers
             </Link>
           </nav>
         </div>
@@ -114,7 +135,7 @@ export default async function AdminLayout({
             >
               SAMAALON ADMIN
             </Link>
-            <nav className="flex items-center gap-3 text-xs">
+            <nav className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs">
               <Link href="/admin" className="hover:underline">
                 Dashboard
               </Link>
@@ -123,6 +144,9 @@ export default async function AdminLayout({
               </Link>
               <Link href="/admin/reviews" className="hover:underline">
                 Reviews
+              </Link>
+              <Link href="/admin/users" className="hover:underline">
+                Reviewers
               </Link>
             </nav>
           </div>

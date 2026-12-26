@@ -12,6 +12,12 @@ import {
   photoSnapshot,
   planPhotoChanges,
 } from "@/lib/photoChanges"
+import {
+  assertUniqueGalleryImages,
+  assertUniqueUrls,
+  DUPLICATE_IMAGE_MESSAGE,
+  isDuplicateImageConstraintError,
+} from "@/lib/imageGallery"
 import { EditRoomTypeForm } from "./EditRoomTypeForm"
 
 async function updateRoomType(formData: FormData) {
@@ -52,6 +58,14 @@ async function updateRoomType(formData: FormData) {
       if (!v.ok) throw new Error(v.error)
       newRemoteUrls.push(v.url)
     }
+    const preflightRetained = keptIds
+      ? existing.images.filter((img) => keptIds.has(img.id))
+      : existing.images
+    assertUniqueUrls([
+      ...preflightRetained.map((img) => img.url),
+      ...(keptLegacy && legacyUrl ? [legacyUrl] : []),
+      ...newRemoteUrls,
+    ])
 
     const raw = {
       name: String(formData.get("name") ?? ""),
@@ -66,10 +80,16 @@ async function updateRoomType(formData: FormData) {
     const d = parsed.data
     await withUploadedFiles(
       formData.getAll("newUploadedFiles"),
-      async (localUrls) => {
-        const added = [...newRemoteUrls, ...localUrls]
-        if (keptLegacy && legacyUrl && added.length > 0)
-          added.unshift(legacyUrl)
+      async (_localUrls, uploads) => {
+        const addsPhotos = newRemoteUrls.length > 0 || uploads.length > 0
+        const addedImages = [
+          ...(keptLegacy && legacyUrl && addsPhotos
+            ? [{ url: legacyUrl, contentHash: null }]
+            : []),
+          ...newRemoteUrls.map((url) => ({ url, contentHash: null })),
+          ...uploads.map(({ url, contentHash }) => ({ url, contentHash })),
+        ]
+        const addedUrls = addedImages.map((image) => image.url)
         await prisma.$transaction(
           async (tx) => {
             const current = await tx.roomType.findUnique({
@@ -82,6 +102,10 @@ async function updateRoomType(formData: FormData) {
               keptIds,
               currentImages: current.images,
             })
+            assertUniqueGalleryImages({
+              existing: retained,
+              added: addedImages,
+            })
             await tx.roomType.update({
               where: { id: roomTypeId },
               data: {
@@ -92,16 +116,16 @@ async function updateRoomType(formData: FormData) {
                 amenities: d.amenities ?? null,
                 imageUrl:
                   retained[0]?.url ??
-                  added[0] ??
+                  addedUrls[0] ??
                   (keptLegacy ? legacyUrl : null),
                 images: {
                   ...(removedIds.length > 0
                     ? { deleteMany: { id: { in: removedIds } } }
                     : {}),
-                  ...(added.length > 0
+                  ...(addedImages.length > 0
                     ? {
-                        create: added.map((url, i) => ({
-                          url,
+                        create: addedImages.map((image, i) => ({
+                          ...image,
                           sortOrder: firstSortOrder + i,
                         })),
                       }
@@ -112,7 +136,8 @@ async function updateRoomType(formData: FormData) {
           },
           { isolationLevel: "Serializable" }
         )
-      }
+      },
+      { existingHashes: preflightRetained.map((img) => img.contentHash) }
     )
     revalidatePath(`/admin/accommodations/${accommodationId}/room-types`)
     revalidatePath(`/accommodations/${existing.accommodation.slug}`)
@@ -122,7 +147,11 @@ async function updateRoomType(formData: FormData) {
     redirectWithNotice(
       `${editPath}`,
       "error",
-      e instanceof Error ? e.message : "Failed to update room type"
+      isDuplicateImageConstraintError(e)
+        ? DUPLICATE_IMAGE_MESSAGE
+        : e instanceof Error
+          ? e.message
+          : "Failed to update room type"
     )
   }
   redirectWithNotice(editPath, "notice", "Room type updated")

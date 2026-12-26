@@ -10,6 +10,12 @@ import {
   photoSnapshot,
   planPhotoChanges,
 } from "@/lib/photoChanges"
+import {
+  assertUniqueGalleryImages,
+  assertUniqueUrls,
+  DUPLICATE_IMAGE_MESSAGE,
+  isDuplicateImageConstraintError,
+} from "@/lib/imageGallery"
 import { EditAccommodationForm } from "./EditAccommodationForm"
 
 async function updateAccommodation(formData: FormData) {
@@ -40,6 +46,13 @@ async function updateAccommodation(formData: FormData) {
       if (!v.ok) throw new Error(v.error)
       newRemoteUrls.push(v.url)
     }
+    const preflightRetained = keptIds
+      ? existing.images.filter((img) => keptIds.has(img.id))
+      : existing.images
+    assertUniqueUrls([
+      ...preflightRetained.map((img) => img.url),
+      ...newRemoteUrls,
+    ])
 
     const raw = {
       name: String(formData.get("name") ?? ""),
@@ -70,8 +83,11 @@ async function updateAccommodation(formData: FormData) {
     try {
       await withUploadedFiles(
         formData.getAll("newUploadedFiles"),
-        async (newLocalPaths) => {
-          const added = [...newRemoteUrls, ...newLocalPaths]
+        async (_newLocalPaths, uploads) => {
+          const added = [
+            ...newRemoteUrls.map((url) => ({ url, contentHash: null })),
+            ...uploads.map(({ url, contentHash }) => ({ url, contentHash })),
+          ]
           await prisma.$transaction(async (tx) => {
             await tx.$queryRaw`SELECT id FROM "Accommodation" WHERE id = ${id} FOR UPDATE`
             const current = await tx.accommodation.findUnique({
@@ -79,11 +95,12 @@ async function updateAccommodation(formData: FormData) {
               include: { images: true },
             })
             if (!current) throw new Error("Accommodation not found")
-            const { removedIds, firstSortOrder } = planPhotoChanges({
+            const { removedIds, retained, firstSortOrder } = planPhotoChanges({
               loadedIds,
               keptIds,
               currentImages: current.images,
             })
+            assertUniqueGalleryImages({ existing: retained, added })
             await tx.accommodation.update({
               where: { id },
               data: {
@@ -105,8 +122,8 @@ async function updateAccommodation(formData: FormData) {
                     : {}),
                   ...(added.length > 0
                     ? {
-                        create: added.map((url, i) => ({
-                          url,
+                        create: added.map((image, i) => ({
+                          ...image,
                           sortOrder: firstSortOrder + i,
                         })),
                       }
@@ -115,9 +132,13 @@ async function updateAccommodation(formData: FormData) {
               } as never,
             })
           })
-        }
+        },
+        { existingHashes: preflightRetained.map((img) => img.contentHash) }
       )
     } catch (e: unknown) {
+      if (isDuplicateImageConstraintError(e)) {
+        throw new Error(DUPLICATE_IMAGE_MESSAGE)
+      }
       const err = e as { code?: string }
       if (err.code === "P2002") throw new Error("Slug already taken")
       throw e

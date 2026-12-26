@@ -38,16 +38,20 @@
 
 <!-- coderabbit-ai-generated-section:v1:8d1556d55d1aa63f6f5bbec16072cddf397cc884ef594bbb74a5d2696393a4e1 -->
 
-Requires **Node 22+**, npm 10+, and Docker (for the local Postgres). For the default Docker settings, set `DATABASE_URL="postgresql://samaalon:samaalon@localhost:5432/samaalon?schema=public"` in `.env`.
+Requires **Docker Desktop** (with Docker Compose v2), **Node 22+**, **npm 10+**, and GNU Make. Docker runs PostgreSQL; Next.js runs on the host.
+
+Copy [`.env.example`](./.env.example) to `.env`, fill in the required values, and point `DATABASE_URL` at the local Docker Postgres (`localhost:5432`). Install host dependencies once, then start the development environment:
 
 ```bash
-make install               # one-time: install dependencies and generate the Prisma client
-make db                    # start local Postgres and wait for readiness
-npx prisma migrate deploy  # initialize a fresh database; rerun after pulling new migrations
-make dev                   # start Next.js
+npm install
+make dev                   # start Postgres in Docker, apply migrations, run next dev on the host
 ```
 
-Without make:
+The app runs at <http://localhost:3000>. `make dev` stops any running Docker `app` container so port 3000 is free, starts only the bundled `db` service, applies pending Prisma migrations, and runs `next dev` in your terminal. Stop Next.js with Ctrl+C; `make stop` stops the database container and keeps the Postgres data volume. `make clean` deletes Docker volumes, including all local database data. Run `make help` for all commands.
+
+Set `DOCKER_DATABASE_URL` in `.env` only if you want the Docker `app` container (used by `make build` / `make start`) to use a hosted database instead of the bundled `db` service.
+
+Without make (host Next.js):
 
 ```bash
 docker compose up -d --wait db
@@ -57,11 +61,9 @@ npx prisma migrate deploy
 npm run dev
 ```
 
-Prisma client generation does not create the database tables. Seeding is optional (see [Database](#database)).
+Prisma client generation does not create the database tables. Seeding is optional and manual only (see [Database](#database)).
 
 <!-- /coderabbit-ai-generated:v1 -->
-
-The app runs at <http://localhost:3000>. Stop services with `make stop`.
 
 ### Environment
 
@@ -69,9 +71,11 @@ Copy [`.env.example`](./.env.example) to `.env` (local) and fill in what you nee
 
 | Variable                                                               | Purpose                                                                                                              |
 | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                         | PostgreSQL connection string (local Docker or hosted)                                                                |
+| `DATABASE_URL`                                                         | PostgreSQL connection string for host-side tooling; the app container uses the bundled `db` service by default       |
+| `DOCKER_DATABASE_URL`                                                  | Optional: PostgreSQL connection string used inside the app container instead of the bundled `db` service             |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT`   | Local Docker Postgres settings                                                                                       |
 | `APP_PORT`                                                             | Host port for the Docker app service (default `3000`)                                                                |
+| `PRISMA_STUDIO_PORT`                                                   | Optional host port for Prisma Studio (default `5555`)                                                                |
 | `AUTH_SECRET`                                                          | Auth.js session secret (e.g. `openssl rand -base64 32`)                                                              |
 | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`                                 | Google OAuth client credentials                                                                                      |
 | `ADMIN_EMAIL`                                                          | The one email that receives the `ADMIN` role on sign-in                                                              |
