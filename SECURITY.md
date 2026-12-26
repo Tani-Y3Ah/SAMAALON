@@ -7,8 +7,8 @@ are made on the latest `main` branch and deployed to production.
 
 | Version               | Supported          |
 | --------------------- | ------------------ |
-| 0.2.x (latest `main`) | :white_check_mark: |
-| < 0.2.0               | :x:                |
+| 0.3.x (latest `main`) | :white_check_mark: |
+| < 0.3.0               | :x:                |
 
 Preview deployments and older branches do not receive security updates.
 
