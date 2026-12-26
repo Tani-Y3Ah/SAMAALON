@@ -24,6 +24,8 @@ export function AdminCreateModal({
   const dialogRef = useRef<HTMLDialogElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const pointerStartTarget = useRef<EventTarget | null>(null)
+  const pointerEndTarget = useRef<EventTarget | null>(null)
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -39,6 +41,7 @@ export function AdminCreateModal({
   }, [open])
 
   function closeDialog() {
+    dialogRef.current?.close()
     setOpen(false)
     triggerRef.current?.focus()
   }
@@ -62,8 +65,23 @@ export function AdminCreateModal({
             event.preventDefault()
             closeDialog()
           }}
+          onPointerDown={(event) => {
+            pointerStartTarget.current = event.target
+          }}
+          onPointerUp={(event) => {
+            pointerEndTarget.current = event.target
+          }}
           onClick={(event) => {
-            if (event.target === event.currentTarget) closeDialog()
+            const dialog = event.currentTarget
+            if (
+              pointerStartTarget.current === dialog &&
+              pointerEndTarget.current === dialog &&
+              event.target === dialog
+            ) {
+              closeDialog()
+            }
+            pointerStartTarget.current = null
+            pointerEndTarget.current = null
           }}
           className="m-auto max-h-[90dvh] w-[min(42rem,calc(100vw-1.5rem))] max-w-none overflow-hidden rounded-xl border border-[#1C2A28]/10 bg-white p-0 text-[#1C2A28] shadow-2xl backdrop:bg-black/50"
         >

@@ -99,7 +99,12 @@ export function AdminSearchAutocomplete({
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!open) return
-    if (e.key === "ArrowDown" && visibleSuggestions.length > 0) {
+    if (e.key === "Escape") {
+      setOpen(false)
+      setHighlighted(-1)
+    } else if (loading) {
+      return
+    } else if (e.key === "ArrowDown" && visibleSuggestions.length > 0) {
       e.preventDefault()
       setHighlighted((prev) => (prev + 1) % visibleSuggestions.length)
     } else if (e.key === "ArrowUp" && visibleSuggestions.length > 0) {
@@ -114,9 +119,6 @@ export function AdminSearchAutocomplete({
         setValue(visibleSuggestions[highlighted])
         setOpen(false)
       }
-    } else if (e.key === "Escape") {
-      setOpen(false)
-      setHighlighted(-1)
     }
   }
 

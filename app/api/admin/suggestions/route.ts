@@ -128,9 +128,7 @@ export async function GET(req: Request) {
         if (r.accommodation?.name.toLowerCase().startsWith(q.toLowerCase()))
           set.add(r.accommodation.name)
         if (r.comment.toLowerCase().startsWith(q.toLowerCase())) {
-          const snippet =
-            r.comment.length > 50 ? r.comment.slice(0, 50) + "…" : r.comment
-          set.add(snippet)
+          set.add(r.comment)
         }
         if (set.size >= take) break
       }

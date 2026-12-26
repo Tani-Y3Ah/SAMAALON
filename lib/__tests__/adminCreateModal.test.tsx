@@ -63,6 +63,46 @@ describe("AdminCreateModal", () => {
     expect(document.activeElement).toBe(trigger)
   })
 
+  it("closes only when press and release both land on the backdrop", () => {
+    render(
+      <AdminCreateModal
+        triggerLabel="Create Beach"
+        title="Create Beach"
+        submitLabel="Create Beach"
+        action={vi.fn()}
+      >
+        <label>
+          Name
+          <input name="name" />
+        </label>
+      </AdminCreateModal>
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "Create Beach" }))
+    const dialog = screen.getByRole("dialog", { name: "Create Beach" })
+    const input = within(dialog).getByRole("textbox", { name: "Name" })
+
+    fireEvent.pointerDown(input)
+    fireEvent.pointerUp(dialog)
+    fireEvent.click(dialog)
+    expect(screen.getByRole("dialog", { name: "Create Beach" })).toBeTruthy()
+
+    fireEvent.pointerDown(dialog)
+    fireEvent.pointerUp(input)
+    fireEvent.click(dialog)
+    expect(screen.getByRole("dialog", { name: "Create Beach" })).toBeTruthy()
+
+    fireEvent.pointerDown(input)
+    fireEvent.pointerUp(input)
+    fireEvent.click(dialog)
+    expect(screen.getByRole("dialog", { name: "Create Beach" })).toBeTruthy()
+
+    fireEvent.pointerDown(dialog)
+    fireEvent.pointerUp(dialog)
+    fireEvent.click(dialog)
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
   it("submits the filled fields through the form action", async () => {
     const action = vi.fn()
     render(

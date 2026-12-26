@@ -45,4 +45,36 @@ describe("AdminSearchAutocomplete", () => {
     expect(screen.getByRole("button", { name: "Boat Cove" })).toBeTruthy()
     expect(screen.queryByRole("button", { name: "White Beach" })).toBeNull()
   })
+
+  it("does not select hidden suggestions while a new search is loading", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ suggestions: ["Bantayan Beach"] }), {
+        headers: { "Content-Type": "application/json" },
+      })
+    )
+
+    render(
+      <AdminSearchAutocomplete
+        name="q"
+        entity="beaches"
+        placeholder="Search beaches"
+      />
+    )
+
+    const input = screen.getByPlaceholderText("Search beaches")
+    fireEvent.change(input, { target: { value: "b" } })
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Bantayan Beach" })
+      ).toBeTruthy()
+    })
+
+    fireEvent.change(input, { target: { value: "ba" } })
+    expect(screen.getByText("Searching...")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Bantayan Beach" })).toBeNull()
+
+    fireEvent.keyDown(input, { key: "ArrowDown" })
+    fireEvent.keyDown(input, { key: "Enter" })
+    expect((input as HTMLInputElement).value).toBe("ba")
+  })
 })
