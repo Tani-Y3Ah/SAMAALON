@@ -231,7 +231,10 @@ export default async function AdminReviewsPage({
             )
           })}
         </div>
-        <form method="GET" className="mt-3 flex flex-wrap gap-2">
+        <form
+          method="GET"
+          className="mt-3 grid gap-2 sm:flex sm:flex-wrap sm:items-center"
+        >
           {status ? <input type="hidden" name="status" value={status} /> : null}
           <AdminSearchAutocomplete
             name="q"
@@ -239,13 +242,13 @@ export default async function AdminReviewsPage({
             placeholder="Search reviewer name/email, comment, beach/accommodation..."
             entity="reviews"
           />
-          <Button type="submit" variant="outline" size="sm">
+          <Button type="submit" variant="outline" className="w-full sm:w-auto">
             <Search className="h-3.5 w-3.5" aria-hidden />
             Search
           </Button>
           <a
             href={status ? `/admin/reviews?status=${status}` : "/admin/reviews"}
-            className="hover:bg-muted inline-flex h-7 items-center justify-center rounded-md border px-2.5 text-xs"
+            className="hover:bg-muted inline-flex h-8 w-full items-center justify-center rounded-md border px-2.5 text-xs sm:w-auto"
           >
             Clear
           </a>

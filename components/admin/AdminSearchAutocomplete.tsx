@@ -37,32 +37,55 @@ export function AdminSearchAutocomplete({
   const [value, setValue] = useState(defaultValue)
   const [suggestions, setSuggestions] = useState<string[]>([])
   const [open, setOpen] = useState(false)
+  const [loading, setLoading] = useState(defaultValue.trim().length > 0)
   const [highlighted, setHighlighted] = useState(-1)
   const wrapperRef = useRef<HTMLDivElement>(null)
-  const debounceRef = useRef<number | null>(null)
+
+  const query = value.trim()
+  const normalizedQuery = query.toLowerCase()
+  const visibleSuggestions = suggestions.filter((s) =>
+    s.toLowerCase().startsWith(normalizedQuery)
+  )
 
   useEffect(() => {
-    if (!value.trim()) return
-    if (debounceRef.current) window.clearTimeout(debounceRef.current)
-    debounceRef.current = window.setTimeout(async () => {
+    const q = value.trim()
+    if (!q) return
+
+    const controller = new AbortController()
+    const timer = window.setTimeout(async () => {
       try {
         const res = await fetch(
-          `/api/admin/suggestions?entity=${entity}&q=${encodeURIComponent(value.trim())}`
+          `/api/admin/suggestions?entity=${entity}&q=${encodeURIComponent(q)}`,
+          { signal: controller.signal }
         )
+        if (!res.ok) throw new Error("Failed to load suggestions")
         const data = await res.json()
         const list: string[] = Array.isArray(data.suggestions)
           ? data.suggestions
           : []
-        setSuggestions(list.slice(0, 8))
-        setOpen(list.length >= 0)
+        const normalized = q.toLowerCase()
+        setSuggestions(
+          list
+            .filter(
+              (s): s is string =>
+                typeof s === "string" && s.toLowerCase().startsWith(normalized)
+            )
+            .slice(0, 8)
+        )
+        setOpen(true)
         setHighlighted(-1)
-      } catch {
+      } catch (error) {
+        if ((error as { name?: string })?.name === "AbortError") return
         setSuggestions([])
         setOpen(false)
+      } finally {
+        if (!controller.signal.aborted) setLoading(false)
       }
     }, 250)
+
     return () => {
-      if (debounceRef.current) window.clearTimeout(debounceRef.current)
+      controller.abort()
+      window.clearTimeout(timer)
     }
   }, [value, entity])
 
@@ -76,18 +99,19 @@ export function AdminSearchAutocomplete({
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!open) return
-    if (e.key === "ArrowDown") {
+    if (e.key === "ArrowDown" && visibleSuggestions.length > 0) {
       e.preventDefault()
-      setHighlighted((prev) => (prev + 1) % suggestions.length)
-    } else if (e.key === "ArrowUp") {
+      setHighlighted((prev) => (prev + 1) % visibleSuggestions.length)
+    } else if (e.key === "ArrowUp" && visibleSuggestions.length > 0) {
       e.preventDefault()
       setHighlighted(
-        (prev) => (prev - 1 + suggestions.length) % suggestions.length
+        (prev) =>
+          (prev - 1 + visibleSuggestions.length) % visibleSuggestions.length
       )
     } else if (e.key === "Enter") {
-      if (highlighted >= 0 && highlighted < suggestions.length) {
+      if (highlighted >= 0 && highlighted < visibleSuggestions.length) {
         e.preventDefault()
-        setValue(suggestions[highlighted])
+        setValue(visibleSuggestions[highlighted])
         setOpen(false)
       }
     } else if (e.key === "Escape") {
@@ -96,25 +120,31 @@ export function AdminSearchAutocomplete({
     }
   }
 
-  const showDropdown = open && value.trim().length >= 1
+  const showDropdown = open && query.length >= 1
 
   return (
-    <div ref={wrapperRef} className={`relative flex-1 ${className ?? ""}`}>
+    <div
+      ref={wrapperRef}
+      className={`relative min-w-0 flex-1 ${className ?? ""}`}
+    >
       <Input
         name={name}
         value={value}
         onChange={(e) => {
           const v = e.target.value
           setValue(v)
+          setHighlighted(-1)
           if (!v.trim()) {
             setSuggestions([])
             setOpen(false)
+            setLoading(false)
           } else {
             setOpen(true)
+            setLoading(true)
           }
         }}
         onFocus={() => {
-          if (suggestions.length > 0 && value.trim().length >= 1) setOpen(true)
+          if (visibleSuggestions.length > 0 && query.length >= 1) setOpen(true)
         }}
         onKeyDown={onKeyDown}
         placeholder={placeholder}
@@ -122,12 +152,16 @@ export function AdminSearchAutocomplete({
       />
       {showDropdown ? (
         <div className="absolute top-full right-0 left-0 z-20 mt-1 max-h-64 overflow-auto rounded-lg border bg-white shadow-md">
-          {suggestions.length === 0 ? (
+          {loading ? (
+            <div className="text-muted-foreground px-3 py-2 text-xs">
+              Searching...
+            </div>
+          ) : visibleSuggestions.length === 0 ? (
             <div className="text-muted-foreground px-3 py-2 text-xs">
               No matches found
             </div>
           ) : (
-            suggestions.map((s, i) => (
+            visibleSuggestions.map((s, i) => (
               <button
                 key={`${s}-${i}`}
                 type="button"
@@ -137,7 +171,7 @@ export function AdminSearchAutocomplete({
                 }}
                 className={`hover:bg-muted flex w-full items-center px-3 py-2 text-left text-xs ${i === highlighted ? "bg-muted" : ""}`}
               >
-                <span className="truncate">{highlight(s, value.trim())}</span>
+                <span className="truncate">{highlight(s, query)}</span>
               </button>
             ))
           )}

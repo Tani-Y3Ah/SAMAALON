@@ -6,6 +6,7 @@ import { accommodationSchema } from "@/lib/validations/accommodation"
 import { searchParamsSchema } from "@/lib/validations/search"
 import { Button } from "@/components/ui/button"
 import { AdminSearchAutocomplete } from "@/components/admin/AdminSearchAutocomplete"
+import { AdminCreateModal } from "@/components/admin/AdminCreateModal"
 
 async function createAccommodation(formData: FormData) {
   "use server"
@@ -136,109 +137,107 @@ export default async function AdminAccommodationsPage({
   ])
   return (
     <div>
-      <h1 className="text-xl font-bold">Manage Accommodations</h1>
-      <form
-        action={createAccommodation}
-        className="mt-4 grid gap-2 rounded-lg border p-4"
-      >
-        <div className="grid gap-2 sm:grid-cols-3">
-          <input
-            name="name"
-            placeholder="Name *"
-            required
-            className="rounded border px-2 py-1 text-sm"
-          />
-          <input
-            name="slug"
-            placeholder="slug *"
-            required
-            pattern="[a-z0-9-]+"
-            className="rounded border px-2 py-1 text-sm"
-          />
-          <select
-            name="beachId"
-            required
-            className="rounded border px-2 py-1 text-sm"
-          >
-            <option value="">Select Beach *</option>
-            {beaches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <textarea
-          name="description"
-          placeholder="Description *"
-          required
-          className="rounded border px-2 py-1 text-sm"
-          rows={2}
-        />
-        <div className="grid gap-2 sm:grid-cols-4">
-          <input
-            name="priceRange"
-            placeholder="Price Range (e.g. ₱2,500 - ₱6,500)"
-            className="rounded border px-2 py-1 text-sm"
-          />
-          <input
-            name="facebookUrl"
-            placeholder="Facebook URL https://... *"
-            required
-            className="rounded border px-2 py-1 text-sm"
-          />
-          <input
-            name="contactInfo"
-            placeholder="Contact Info"
-            className="rounded border px-2 py-1 text-sm"
-          />
-          <input
-            name="maxGuests"
-            placeholder="Max Guests"
-            type="number"
-            className="rounded border px-2 py-1 text-sm"
-          />
-        </div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <input
-            name="checkInTime"
-            placeholder="Check-in (e.g. 2:00 PM)"
-            className="rounded border px-2 py-1 text-sm"
-          />
-          <input
-            name="checkOutTime"
-            placeholder="Check-out (e.g. 12:00 PM)"
-            className="rounded border px-2 py-1 text-sm"
-          />
-        </div>
-        {amenities.length > 0 ? (
-          <div>
-            <p className="mb-1 text-xs font-medium">Amenities</p>
-            <div className="flex flex-wrap gap-2">
-              {amenities.map((a) => (
-                <label
-                  key={a.id}
-                  className="flex items-center gap-1 rounded border px-2 py-1 text-xs"
-                >
-                  <input type="checkbox" name="amenities" value={a.id} />
-                  {a.name}
-                </label>
-              ))}
-            </div>
-          </div>
-        ) : null}
-        <input
-          name="photos"
-          placeholder="Photo URLs comma-separated"
-          className="rounded border px-2 py-1 text-sm"
-        />
-        <button
-          type="submit"
-          className="bg-primary text-primary-foreground rounded px-3 py-2 text-sm"
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-xl font-bold">Manage Accommodations</h1>
+        <AdminCreateModal
+          triggerLabel="Create Accommodation"
+          title="Create Accommodation"
+          submitLabel="Create Accommodation"
+          action={createAccommodation}
         >
-          Create Accommodation
-        </button>
-      </form>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <input
+              name="name"
+              placeholder="Name *"
+              required
+              className="rounded border px-2 py-1 text-sm"
+            />
+            <input
+              name="slug"
+              placeholder="slug *"
+              required
+              pattern="[a-z0-9-]+"
+              className="rounded border px-2 py-1 text-sm"
+            />
+            <select
+              name="beachId"
+              required
+              className="rounded border px-2 py-1 text-sm"
+            >
+              <option value="">Select Beach *</option>
+              {beaches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <textarea
+            name="description"
+            placeholder="Description *"
+            required
+            className="rounded border px-2 py-1 text-sm"
+            rows={2}
+          />
+          <div className="grid gap-2 sm:grid-cols-4">
+            <input
+              name="priceRange"
+              placeholder="Price Range (e.g. ₱2,500 - ₱6,500)"
+              className="rounded border px-2 py-1 text-sm"
+            />
+            <input
+              name="facebookUrl"
+              placeholder="Facebook URL https://... *"
+              required
+              className="rounded border px-2 py-1 text-sm"
+            />
+            <input
+              name="contactInfo"
+              placeholder="Contact Info"
+              className="rounded border px-2 py-1 text-sm"
+            />
+            <input
+              name="maxGuests"
+              placeholder="Max Guests"
+              type="number"
+              className="rounded border px-2 py-1 text-sm"
+            />
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <input
+              name="checkInTime"
+              placeholder="Check-in (e.g. 2:00 PM)"
+              className="rounded border px-2 py-1 text-sm"
+            />
+            <input
+              name="checkOutTime"
+              placeholder="Check-out (e.g. 12:00 PM)"
+              className="rounded border px-2 py-1 text-sm"
+            />
+          </div>
+          {amenities.length > 0 ? (
+            <div>
+              <p className="mb-1 text-xs font-medium">Amenities</p>
+              <div className="flex flex-wrap gap-2">
+                {amenities.map((a) => (
+                  <label
+                    key={a.id}
+                    className="flex items-center gap-1 rounded border px-2 py-1 text-xs"
+                  >
+                    <input type="checkbox" name="amenities" value={a.id} />
+                    {a.name}
+                  </label>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          <input
+            name="photos"
+            placeholder="Photo URLs comma-separated"
+            className="rounded border px-2 py-1 text-sm"
+          />
+        </AdminCreateModal>
+      </div>
       <form
         method="GET"
         className="mt-4 grid gap-2 sm:flex sm:flex-wrap sm:items-center"
@@ -252,7 +251,7 @@ export default async function AdminAccommodationsPage({
         <select
           name="beachId"
           defaultValue={beachId ?? ""}
-          className="border-input h-8 rounded-lg border bg-transparent px-2.5 text-sm"
+          className="border-input h-8 w-full rounded-lg border bg-transparent px-2.5 text-sm sm:w-auto"
         >
           <option value="">All Beaches</option>
           {beaches.map((b) => (
@@ -261,12 +260,12 @@ export default async function AdminAccommodationsPage({
             </option>
           ))}
         </select>
-        <Button type="submit" variant="outline" size="sm">
+        <Button type="submit" variant="outline" className="w-full sm:w-auto">
           Search
         </Button>
         <a
           href="/admin/accommodations"
-          className="hover:bg-muted inline-flex h-7 items-center justify-center rounded-md border px-2.5 text-xs"
+          className="hover:bg-muted inline-flex h-8 w-full items-center justify-center rounded-md border px-2.5 text-xs sm:w-auto"
         >
           Clear
         </a>
