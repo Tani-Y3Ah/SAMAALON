@@ -96,6 +96,7 @@ npm run db:seed         # optional manual development demo baseline
 ```
 
 - Migrations live in `prisma/migrations`; the schema is `prisma/schema.prisma`.
+- Production Vercel deployments run `prisma migrate deploy` before building; preview deployments skip migrations because previews share the production database.
 - **Seeding is manual only.** Never wire the seed into install, build, deploy, or startup, never reset the database for seeding, and never let the seed overwrite or fake real user data (users, reviews, favorites, admin-authored content). See [`AGENTS.md`](./AGENTS.md) for the full data-ownership rules.
 
 ## Scripts
