@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { revalidatePath } from "next/cache"
 import { requireAdmin } from "@/lib/adminAuth"
+import { redirectWithNotice } from "@/lib/adminNotice"
 import { searchParamsSchema } from "@/lib/validations/search"
 import { Input } from "@/components/ui/input"
 import { AdminSearchAutocomplete } from "@/components/admin/AdminSearchAutocomplete"
@@ -12,6 +13,13 @@ async function blockReviewer(formData: FormData) {
   const userId = String(formData.get("userId") ?? "")
   const reason = String(formData.get("reason") ?? "").trim() || null
   if (!userId) return
+  if (userId === admin.id) {
+    return redirectWithNotice(
+      "/admin/users",
+      "error",
+      "You cannot block your own account"
+    )
+  }
 
   const affected = await prisma.$transaction(async (tx) => {
     const locked = await tx.$queryRaw<{ id: string }[]>`
@@ -142,6 +150,7 @@ export default async function AdminUsersPage({
 }: {
   searchParams: Promise<{ q?: string }>
 }) {
+  const admin = await requireAdmin()
   const { q: rawQ } = await searchParams
   const parsed = searchParamsSchema.safeParse({ q: rawQ })
   const q = parsed.success ? parsed.data.q : undefined
@@ -272,6 +281,10 @@ export default async function AdminUsersPage({
                         Unblock
                       </button>
                     </form>
+                  ) : user.id === admin.id ? (
+                    <p className="text-xs text-[#5A6B68]">
+                      You can&apos;t block your own account.
+                    </p>
                   ) : (
                     <form
                       action={blockReviewer}
