@@ -133,6 +133,25 @@ export async function GET(req: Request) {
         if (set.size >= take) break
       }
       suggestions = Array.from(set).slice(0, take)
+    } else if (entity === "users") {
+      const rows = await prisma.user.findMany({
+        where: {
+          OR: [
+            { name: { startsWith: q, mode: "insensitive" } },
+            { email: { startsWith: q, mode: "insensitive" } },
+          ],
+        },
+        take,
+        orderBy: { createdAt: "desc" },
+        select: { name: true, email: true },
+      })
+      const set = new Set<string>()
+      for (const r of rows) {
+        if (r.name?.toLowerCase().startsWith(q.toLowerCase())) set.add(r.name)
+        if (r.email.toLowerCase().startsWith(q.toLowerCase())) set.add(r.email)
+        if (set.size >= take) break
+      }
+      suggestions = Array.from(set).slice(0, take)
     }
   } catch {
     suggestions = []

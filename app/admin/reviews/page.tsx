@@ -2,14 +2,12 @@ import { prisma } from "@/lib/prisma"
 import { revalidatePath } from "next/cache"
 import { requireAdmin } from "@/lib/adminAuth"
 import { searchParamsSchema } from "@/lib/validations/search"
-import { Button } from "@/components/ui/button"
 import { AdminSearchAutocomplete } from "@/components/admin/AdminSearchAutocomplete"
 import {
   Check,
   CheckCircle2,
   Clock,
   Flag,
-  Search,
   Star,
   Trash2,
   X,
@@ -242,16 +240,6 @@ export default async function AdminReviewsPage({
             placeholder="Search reviewer name/email, comment, beach/accommodation..."
             entity="reviews"
           />
-          <Button type="submit" variant="outline" className="w-full sm:w-auto">
-            <Search className="h-3.5 w-3.5" aria-hidden />
-            Search
-          </Button>
-          <a
-            href={status ? `/admin/reviews?status=${status}` : "/admin/reviews"}
-            className="hover:bg-muted inline-flex h-8 w-full items-center justify-center rounded-md border px-2.5 text-xs sm:w-auto"
-          >
-            Clear
-          </a>
         </form>
         {q ? (
           <p className="text-muted-foreground mt-2 text-xs">

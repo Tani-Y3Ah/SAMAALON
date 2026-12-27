@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
+import type { FormEvent } from "react"
 import {
   cleanup,
   fireEvent,
@@ -7,7 +8,10 @@ import {
   waitFor,
 } from "@testing-library/react"
 
-import { AdminSearchAutocomplete } from "@/components/admin/AdminSearchAutocomplete"
+import {
+  AdminFilterSelect,
+  AdminSearchAutocomplete,
+} from "@/components/admin/AdminSearchAutocomplete"
 
 afterEach(() => {
   cleanup()
@@ -76,5 +80,124 @@ describe("AdminSearchAutocomplete", () => {
     fireEvent.keyDown(input, { key: "ArrowDown" })
     fireEvent.keyDown(input, { key: "Enter" })
     expect((input as HTMLInputElement).value).toBe("ba")
+  })
+
+  it("clears the typed search with the X icon", () => {
+    render(
+      <AdminSearchAutocomplete
+        name="q"
+        entity="beaches"
+        placeholder="Search beaches"
+      />
+    )
+
+    const input = screen.getByPlaceholderText("Search beaches")
+    expect(screen.queryByRole("button", { name: "Clear search" })).toBeNull()
+
+    fireEvent.change(input, { target: { value: "white beach" } })
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }))
+
+    expect((input as HTMLInputElement).value).toBe("")
+    expect(screen.queryByRole("button", { name: "Clear search" })).toBeNull()
+  })
+
+  it("resets the applied search filter with the X icon", () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ suggestions: [] }), {
+        headers: { "Content-Type": "application/json" },
+      })
+    )
+    const submitted: string[] = []
+
+    render(
+      <form
+        onSubmit={(event: FormEvent<HTMLFormElement>) => {
+          event.preventDefault()
+          submitted.push(
+            String(new FormData(event.currentTarget).get("q") ?? "")
+          )
+        }}
+      >
+        <AdminSearchAutocomplete
+          name="q"
+          defaultValue="beach"
+          entity="beaches"
+          placeholder="Search beaches"
+        />
+      </form>
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }))
+
+    expect(
+      (screen.getByPlaceholderText("Search beaches") as HTMLInputElement).value
+    ).toBe("")
+    expect(submitted).toEqual([""])
+  })
+
+  it("submits the chosen suggestion", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ suggestions: ["Bantayan Beach"] }), {
+        headers: { "Content-Type": "application/json" },
+      })
+    )
+    const submitted: string[] = []
+
+    render(
+      <form
+        onSubmit={(event: FormEvent<HTMLFormElement>) => {
+          event.preventDefault()
+          submitted.push(
+            String(new FormData(event.currentTarget).get("q") ?? "")
+          )
+        }}
+      >
+        <AdminSearchAutocomplete
+          name="q"
+          entity="beaches"
+          placeholder="Search beaches"
+        />
+      </form>
+    )
+
+    fireEvent.change(screen.getByPlaceholderText("Search beaches"), {
+      target: { value: "ban" },
+    })
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Bantayan Beach" })
+      ).toBeTruthy()
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Bantayan Beach" }))
+
+    expect(
+      (screen.getByPlaceholderText("Search beaches") as HTMLInputElement).value
+    ).toBe("Bantayan Beach")
+    expect(submitted).toEqual(["Bantayan Beach"])
+  })
+
+  it("submits the form when a filter select changes", () => {
+    const submitted: string[] = []
+    render(
+      <form
+        onSubmit={(event: FormEvent<HTMLFormElement>) => {
+          event.preventDefault()
+          submitted.push(
+            String(new FormData(event.currentTarget).get("categoryId") ?? "")
+          )
+        }}
+      >
+        <AdminFilterSelect name="categoryId" defaultValue="">
+          <option value="">All Categories</option>
+          <option value="category-1">Guides</option>
+        </AdminFilterSelect>
+      </form>
+    )
+
+    fireEvent.change(screen.getByRole("combobox"), {
+      target: { value: "category-1" },
+    })
+
+    expect(submitted).toEqual(["category-1"])
   })
 })

@@ -4,7 +4,6 @@ import { redirectWithNotice } from "@/lib/adminNotice"
 import Link from "next/link"
 import { beachSchema } from "@/lib/validations/beach"
 import { searchParamsSchema } from "@/lib/validations/search"
-import { Button } from "@/components/ui/button"
 import { AdminSearchAutocomplete } from "@/components/admin/AdminSearchAutocomplete"
 import { AdminCreateModal } from "@/components/admin/AdminCreateModal"
 
@@ -243,15 +242,6 @@ export default async function AdminBeachesPage({
           placeholder="Search name, slug, or location..."
           entity="beaches"
         />
-        <Button type="submit" variant="outline" className="w-full sm:w-auto">
-          Search
-        </Button>
-        <a
-          href="/admin/beaches"
-          className="hover:bg-muted inline-flex h-8 w-full items-center justify-center rounded-md border px-2.5 text-xs sm:w-auto"
-        >
-          Clear
-        </a>
       </form>
       {q ? (
         <p className="text-muted-foreground mt-2 text-xs">

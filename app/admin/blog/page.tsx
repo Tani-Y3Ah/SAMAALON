@@ -6,7 +6,10 @@ import { auth } from "@/lib/auth"
 import { blogPostSchema } from "@/lib/validations/blog"
 import { searchParamsSchema } from "@/lib/validations/search"
 import { Button } from "@/components/ui/button"
-import { AdminSearchAutocomplete } from "@/components/admin/AdminSearchAutocomplete"
+import {
+  AdminSearchAutocomplete,
+  AdminFilterSelect,
+} from "@/components/admin/AdminSearchAutocomplete"
 import { AdminCreateModal } from "@/components/admin/AdminCreateModal"
 
 async function createPost(formData: FormData) {
@@ -204,12 +207,14 @@ export default async function AdminBlogPage({
               className="rounded border px-2 py-1 text-sm"
             />
           </AdminCreateModal>
-          <Link
-            href="/admin/blog/categories"
-            className="text-primary text-center text-xs hover:underline sm:text-left"
+          <Button
+            variant="outline"
+            nativeButton={false}
+            render={<Link href="/admin/blog/categories" />}
+            className="h-9 w-full sm:w-auto"
           >
-            Manage Categories →
-          </Link>
+            Manage Categories
+          </Button>
         </div>
       </div>
       <form
@@ -222,7 +227,7 @@ export default async function AdminBlogPage({
           placeholder="Search title, slug, content, category..."
           entity="blog"
         />
-        <select
+        <AdminFilterSelect
           name="categoryId"
           defaultValue={categoryId ?? ""}
           className="border-input h-8 w-full rounded-lg border bg-transparent px-2.5 text-sm sm:w-auto"
@@ -233,8 +238,8 @@ export default async function AdminBlogPage({
               {c.name}
             </option>
           ))}
-        </select>
-        <select
+        </AdminFilterSelect>
+        <AdminFilterSelect
           name="published"
           defaultValue={published ?? ""}
           className="border-input h-8 w-full rounded-lg border bg-transparent px-2.5 text-sm sm:w-auto"
@@ -242,16 +247,7 @@ export default async function AdminBlogPage({
           <option value="">All Status</option>
           <option value="true">Published</option>
           <option value="false">Draft</option>
-        </select>
-        <Button type="submit" variant="outline" className="w-full sm:w-auto">
-          Search
-        </Button>
-        <a
-          href="/admin/blog"
-          className="hover:bg-muted inline-flex h-8 w-full items-center justify-center rounded-md border px-2.5 text-xs sm:w-auto"
-        >
-          Clear
-        </a>
+        </AdminFilterSelect>
       </form>
       {q || categoryId || published ? (
         <p className="text-muted-foreground mt-2 text-xs">
