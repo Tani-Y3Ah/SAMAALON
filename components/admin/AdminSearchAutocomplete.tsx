@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState, type ReactNode } from "react"
+import { usePathname, useRouter } from "next/navigation"
 import { X } from "lucide-react"
 import { Input } from "@/components/ui/input"
 
@@ -71,6 +72,10 @@ export function AdminSearchAutocomplete({
   const [highlighted, setHighlighted] = useState(-1)
   const wrapperRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const liveTimerRef = useRef<number | null>(null)
+  const suppressSuggestionFetchRef = useRef<string | null>(null)
+  const router = useRouter()
+  const pathname = usePathname()
 
   const query = value.trim()
   const normalizedQuery = query.toLowerCase()
@@ -80,7 +85,13 @@ export function AdminSearchAutocomplete({
 
   useEffect(() => {
     const q = value.trim()
-    if (!q) return
+    if (!q) {
+      suppressSuggestionFetchRef.current = null
+      return
+    }
+    const suppressed = suppressSuggestionFetchRef.current === q
+    suppressSuggestionFetchRef.current = null
+    if (suppressed) return
 
     const controller = new AbortController()
     const timer = window.setTimeout(async () => {
@@ -122,26 +133,90 @@ export function AdminSearchAutocomplete({
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
-      if (!wrapperRef.current?.contains(e.target as Node)) setOpen(false)
+      const target = e.target as Node
+      if (!wrapperRef.current?.contains(target)) {
+        setOpen(false)
+        const form = inputRef.current?.form
+        if (
+          (!form || !form.contains(target)) &&
+          liveTimerRef.current !== null
+        ) {
+          window.clearTimeout(liveTimerRef.current)
+          liveTimerRef.current = null
+        }
+      }
     }
     document.addEventListener("mousedown", onDown)
     return () => document.removeEventListener("mousedown", onDown)
   }, [])
 
-  const submitWith = (next: string) => {
-    const limited = next.slice(0, MAX_QUERY_LENGTH)
-    setValue(limited)
-    if (inputRef.current) inputRef.current.value = limited
-    inputRef.current?.form?.requestSubmit()
+  useEffect(() => {
+    return () => {
+      if (liveTimerRef.current !== null) {
+        window.clearTimeout(liveTimerRef.current)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    if (document.activeElement === inputRef.current) return
+    if (liveTimerRef.current !== null) {
+      window.clearTimeout(liveTimerRef.current)
+      liveTimerRef.current = null
+    }
+    setValue(defaultValue)
+  }, [defaultValue])
+
+  const buildUrl = (next: string) => {
+    const params = new URLSearchParams()
+    const form = inputRef.current?.form
+    if (form) {
+      for (const [key, fieldValue] of new FormData(form)) {
+        if (typeof fieldValue !== "string" || key === name) continue
+        if (fieldValue.trim()) params.set(key, fieldValue)
+      }
+    }
+    const applied = next.trim().slice(0, MAX_QUERY_LENGTH)
+    if (applied) params.set(name, applied)
+    const queryString = params.toString()
+    return queryString ? `${pathname}?${queryString}` : pathname
+  }
+
+  const navigateWithSearch = (next: string) => {
+    router.replace(buildUrl(next), { scroll: false })
+  }
+
+  const cancelLiveSearch = () => {
+    if (liveTimerRef.current !== null) {
+      window.clearTimeout(liveTimerRef.current)
+      liveTimerRef.current = null
+    }
+  }
+
+  const scheduleLiveSearch = (next: string) => {
+    cancelLiveSearch()
+    liveTimerRef.current = window.setTimeout(() => {
+      liveTimerRef.current = null
+      navigateWithSearch(next)
+    }, 250)
   }
 
   const selectSuggestion = (suggestion: string) => {
+    cancelLiveSearch()
+    const limited = suggestion.slice(0, MAX_QUERY_LENGTH)
+    suppressSuggestionFetchRef.current = limited.trim()
+    setValue(limited)
+    if (inputRef.current) inputRef.current.value = limited
+    setSuggestions([])
     setOpen(false)
+    setLoading(false)
     setHighlighted(-1)
-    submitWith(suggestion)
+    navigateWithSearch(limited)
   }
 
   const clearSearch = () => {
+    cancelLiveSearch()
+    suppressSuggestionFetchRef.current = null
     setValue("")
     if (inputRef.current) inputRef.current.value = ""
     setSuggestions([])
@@ -149,7 +224,7 @@ export function AdminSearchAutocomplete({
     setLoading(false)
     setHighlighted(-1)
     inputRef.current?.focus()
-    if (defaultValue.trim()) inputRef.current?.form?.requestSubmit()
+    navigateWithSearch("")
   }
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -191,6 +266,7 @@ export function AdminSearchAutocomplete({
           const v = e.target.value
           setValue(v)
           setHighlighted(-1)
+          scheduleLiveSearch(v)
           if (!v.trim()) {
             setSuggestions([])
             setOpen(false)

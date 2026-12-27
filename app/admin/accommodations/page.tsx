@@ -245,7 +245,6 @@ export default async function AdminAccommodationsPage({
         className="mt-4 grid gap-2 sm:flex sm:flex-wrap sm:items-center"
       >
         <AdminSearchAutocomplete
-          key={q ?? ""}
           name="q"
           defaultValue={q ?? ""}
           placeholder="Search name, slug, description, beach..."
