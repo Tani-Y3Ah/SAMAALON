@@ -245,12 +245,14 @@ export default async function AdminAccommodationsPage({
         className="mt-4 grid gap-2 sm:flex sm:flex-wrap sm:items-center"
       >
         <AdminSearchAutocomplete
+          key={q ?? ""}
           name="q"
           defaultValue={q ?? ""}
           placeholder="Search name, slug, description, beach..."
           entity="accommodations"
         />
         <AdminFilterSelect
+          key={beachId ?? ""}
           name="beachId"
           defaultValue={beachId ?? ""}
           className="border-input h-8 w-full rounded-lg border bg-transparent px-2.5 text-sm sm:w-auto"

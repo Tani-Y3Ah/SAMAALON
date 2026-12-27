@@ -21,6 +21,8 @@ type FilterSelectProps = {
   children: ReactNode
 }
 
+const MAX_QUERY_LENGTH = 100
+
 function highlight(text: string, q: string) {
   if (!q) return text
   const idx = text.toLowerCase().indexOf(q.toLowerCase())
@@ -127,8 +129,9 @@ export function AdminSearchAutocomplete({
   }, [])
 
   const submitWith = (next: string) => {
-    setValue(next)
-    if (inputRef.current) inputRef.current.value = next
+    const limited = next.slice(0, MAX_QUERY_LENGTH)
+    setValue(limited)
+    if (inputRef.current) inputRef.current.value = limited
     inputRef.current?.form?.requestSubmit()
   }
 

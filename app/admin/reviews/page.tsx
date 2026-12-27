@@ -235,6 +235,7 @@ export default async function AdminReviewsPage({
         >
           {status ? <input type="hidden" name="status" value={status} /> : null}
           <AdminSearchAutocomplete
+            key={q ?? ""}
             name="q"
             defaultValue={q ?? ""}
             placeholder="Search reviewer name/email, comment, beach/accommodation..."

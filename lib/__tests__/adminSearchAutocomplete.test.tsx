@@ -176,6 +176,46 @@ describe("AdminSearchAutocomplete", () => {
     expect(submitted).toEqual(["Bantayan Beach"])
   })
 
+  it("truncates suggestions to the search query length limit", async () => {
+    const longSuggestion = "a".repeat(120)
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ suggestions: [longSuggestion] }), {
+        headers: { "Content-Type": "application/json" },
+      })
+    )
+    const submitted: string[] = []
+
+    render(
+      <form
+        onSubmit={(event: FormEvent<HTMLFormElement>) => {
+          event.preventDefault()
+          submitted.push(
+            String(new FormData(event.currentTarget).get("q") ?? "")
+          )
+        }}
+      >
+        <AdminSearchAutocomplete
+          name="q"
+          entity="reviews"
+          placeholder="Search reviews"
+        />
+      </form>
+    )
+
+    fireEvent.change(screen.getByPlaceholderText("Search reviews"), {
+      target: { value: "a" },
+    })
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: longSuggestion })).toBeTruthy()
+    })
+    fireEvent.click(screen.getByRole("button", { name: longSuggestion }))
+
+    expect(
+      (screen.getByPlaceholderText("Search reviews") as HTMLInputElement).value
+    ).toBe("a".repeat(100))
+    expect(submitted).toEqual(["a".repeat(100)])
+  })
+
   it("submits the form when a filter select changes", () => {
     const submitted: string[] = []
     render(

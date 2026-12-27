@@ -222,12 +222,14 @@ export default async function AdminBlogPage({
         className="mt-4 grid gap-2 sm:flex sm:flex-wrap sm:items-center"
       >
         <AdminSearchAutocomplete
+          key={q ?? ""}
           name="q"
           defaultValue={q ?? ""}
           placeholder="Search title, slug, content, category..."
           entity="blog"
         />
         <AdminFilterSelect
+          key={categoryId ?? ""}
           name="categoryId"
           defaultValue={categoryId ?? ""}
           className="border-input h-8 w-full rounded-lg border bg-transparent px-2.5 text-sm sm:w-auto"
@@ -240,6 +242,7 @@ export default async function AdminBlogPage({
           ))}
         </AdminFilterSelect>
         <AdminFilterSelect
+          key={published ?? ""}
           name="published"
           defaultValue={published ?? ""}
           className="border-input h-8 w-full rounded-lg border bg-transparent px-2.5 text-sm sm:w-auto"
