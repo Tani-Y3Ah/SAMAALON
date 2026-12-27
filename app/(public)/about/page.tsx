@@ -142,7 +142,7 @@ export default function AboutPage() {
           <div className="pt-4">
             <Link
               href="/beaches"
-              className="rounded-full bg-[#E07A5F] px-8 py-3.5 text-xs font-bold tracking-widest text-white uppercase transition-all hover:bg-white hover:text-[#1C2A28]"
+              className="inline-flex max-w-full items-center justify-center rounded-full bg-[#E07A5F] px-5 py-3.5 text-center text-xs leading-relaxed font-bold tracking-widest text-white uppercase transition-all hover:bg-white hover:text-[#1C2A28] sm:px-8"
             >
               Start Exploring Samal Beaches
             </Link>
