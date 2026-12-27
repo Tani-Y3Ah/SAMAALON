@@ -3,7 +3,6 @@ import { revalidatePath } from "next/cache"
 import { redirectWithNotice } from "@/lib/adminNotice"
 import { blogCategorySchema } from "@/lib/validations/blog"
 import Link from "next/link"
-import { Button } from "@/components/ui/button"
 import { AdminCreateModal } from "@/components/admin/AdminCreateModal"
 
 async function createCategory(formData: FormData) {
@@ -58,40 +57,36 @@ export default async function BlogCategoriesPage() {
   })
   return (
     <div>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <Link
+        href="/admin/blog"
+        className="text-muted-foreground hover:text-foreground text-sm"
+      >
+        ← Back to Blog Posts
+      </Link>
+      <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-xl font-bold">Manage Blog Categories</h1>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <Button
-            variant="outline"
-            nativeButton={false}
-            render={<Link href="/admin/blog" />}
-            className="h-9 w-full sm:w-auto"
-          >
-            Back to Blog Posts
-          </Button>
-          <AdminCreateModal
-            triggerLabel="Create Category"
-            title="Create Category"
-            submitLabel="Create Category"
-            action={createCategory}
-          >
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <input
-                name="name"
-                placeholder="Name *"
-                required
-                className="flex-1 rounded border px-2 py-1 text-sm"
-              />
-              <input
-                name="slug"
-                placeholder="slug *"
-                required
-                pattern="[a-z0-9-]+"
-                className="flex-1 rounded border px-2 py-1 text-sm"
-              />
-            </div>
-          </AdminCreateModal>
-        </div>
+        <AdminCreateModal
+          triggerLabel="Create Category"
+          title="Create Category"
+          submitLabel="Create Category"
+          action={createCategory}
+        >
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              name="name"
+              placeholder="Name *"
+              required
+              className="flex-1 rounded border px-2 py-1 text-sm"
+            />
+            <input
+              name="slug"
+              placeholder="slug *"
+              required
+              pattern="[a-z0-9-]+"
+              className="flex-1 rounded border px-2 py-1 text-sm"
+            />
+          </div>
+        </AdminCreateModal>
       </div>
       <div className="mt-6 space-y-2">
         {categories.map((c) => (

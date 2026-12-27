@@ -228,7 +228,7 @@ export default async function AdminBlogPage({
           entity="blog"
         />
         <AdminFilterSelect
-          key={categoryId ?? ""}
+          key={`category-${categoryId ?? ""}`}
           name="categoryId"
           defaultValue={categoryId ?? ""}
           className="border-input h-8 w-full rounded-lg border bg-transparent px-2.5 text-sm sm:w-auto"
@@ -241,7 +241,7 @@ export default async function AdminBlogPage({
           ))}
         </AdminFilterSelect>
         <AdminFilterSelect
-          key={published ?? ""}
+          key={`published-${published ?? ""}`}
           name="published"
           defaultValue={published ?? ""}
           className="border-input h-8 w-full rounded-lg border bg-transparent px-2.5 text-sm sm:w-auto"
