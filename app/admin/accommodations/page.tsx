@@ -4,8 +4,10 @@ import { redirectWithNotice } from "@/lib/adminNotice"
 import Link from "next/link"
 import { accommodationSchema } from "@/lib/validations/accommodation"
 import { searchParamsSchema } from "@/lib/validations/search"
-import { Button } from "@/components/ui/button"
-import { AdminSearchAutocomplete } from "@/components/admin/AdminSearchAutocomplete"
+import {
+  AdminSearchAutocomplete,
+  AdminFilterSelect,
+} from "@/components/admin/AdminSearchAutocomplete"
 import { AdminCreateModal } from "@/components/admin/AdminCreateModal"
 
 async function createAccommodation(formData: FormData) {
@@ -243,12 +245,14 @@ export default async function AdminAccommodationsPage({
         className="mt-4 grid gap-2 sm:flex sm:flex-wrap sm:items-center"
       >
         <AdminSearchAutocomplete
+          key={q ?? ""}
           name="q"
           defaultValue={q ?? ""}
           placeholder="Search name, slug, description, beach..."
           entity="accommodations"
         />
-        <select
+        <AdminFilterSelect
+          key={beachId ?? ""}
           name="beachId"
           defaultValue={beachId ?? ""}
           className="border-input h-8 w-full rounded-lg border bg-transparent px-2.5 text-sm sm:w-auto"
@@ -259,16 +263,7 @@ export default async function AdminAccommodationsPage({
               {b.name}
             </option>
           ))}
-        </select>
-        <Button type="submit" variant="outline" className="w-full sm:w-auto">
-          Search
-        </Button>
-        <a
-          href="/admin/accommodations"
-          className="hover:bg-muted inline-flex h-8 w-full items-center justify-center rounded-md border px-2.5 text-xs sm:w-auto"
-        >
-          Clear
-        </a>
+        </AdminFilterSelect>
       </form>
       {q || beachId ? (
         <p className="text-muted-foreground mt-2 text-xs">

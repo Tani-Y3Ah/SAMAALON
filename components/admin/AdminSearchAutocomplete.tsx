@@ -1,15 +1,27 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
+import { X } from "lucide-react"
 import { Input } from "@/components/ui/input"
+
+type Entity = "beaches" | "accommodations" | "blog" | "reviews" | "users"
 
 type Props = {
   name: string
   defaultValue?: string
   placeholder?: string
-  entity: "beaches" | "accommodations" | "blog" | "reviews"
+  entity: Entity
   className?: string
 }
+
+type FilterSelectProps = {
+  name: string
+  defaultValue?: string
+  className?: string
+  children: ReactNode
+}
+
+const MAX_QUERY_LENGTH = 100
 
 function highlight(text: string, q: string) {
   if (!q) return text
@@ -27,6 +39,24 @@ function highlight(text: string, q: string) {
   )
 }
 
+export function AdminFilterSelect({
+  name,
+  defaultValue,
+  className,
+  children,
+}: FilterSelectProps) {
+  return (
+    <select
+      name={name}
+      defaultValue={defaultValue}
+      className={className}
+      onChange={(event) => event.currentTarget.form?.requestSubmit()}
+    >
+      {children}
+    </select>
+  )
+}
+
 export function AdminSearchAutocomplete({
   name,
   defaultValue = "",
@@ -40,6 +70,7 @@ export function AdminSearchAutocomplete({
   const [loading, setLoading] = useState(defaultValue.trim().length > 0)
   const [highlighted, setHighlighted] = useState(-1)
   const wrapperRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
 
   const query = value.trim()
   const normalizedQuery = query.toLowerCase()
@@ -97,6 +128,30 @@ export function AdminSearchAutocomplete({
     return () => document.removeEventListener("mousedown", onDown)
   }, [])
 
+  const submitWith = (next: string) => {
+    const limited = next.slice(0, MAX_QUERY_LENGTH)
+    setValue(limited)
+    if (inputRef.current) inputRef.current.value = limited
+    inputRef.current?.form?.requestSubmit()
+  }
+
+  const selectSuggestion = (suggestion: string) => {
+    setOpen(false)
+    setHighlighted(-1)
+    submitWith(suggestion)
+  }
+
+  const clearSearch = () => {
+    setValue("")
+    if (inputRef.current) inputRef.current.value = ""
+    setSuggestions([])
+    setOpen(false)
+    setLoading(false)
+    setHighlighted(-1)
+    inputRef.current?.focus()
+    if (defaultValue.trim()) inputRef.current?.form?.requestSubmit()
+  }
+
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!open) return
     if (e.key === "Escape") {
@@ -116,8 +171,7 @@ export function AdminSearchAutocomplete({
     } else if (e.key === "Enter") {
       if (highlighted >= 0 && highlighted < visibleSuggestions.length) {
         e.preventDefault()
-        setValue(visibleSuggestions[highlighted])
-        setOpen(false)
+        selectSuggestion(visibleSuggestions[highlighted])
       }
     }
   }
@@ -130,6 +184,7 @@ export function AdminSearchAutocomplete({
       className={`relative min-w-0 flex-1 ${className ?? ""}`}
     >
       <Input
+        ref={inputRef}
         name={name}
         value={value}
         onChange={(e) => {
@@ -151,7 +206,18 @@ export function AdminSearchAutocomplete({
         onKeyDown={onKeyDown}
         placeholder={placeholder}
         autoComplete="off"
+        className="pr-8"
       />
+      {value.length > 0 ? (
+        <button
+          type="button"
+          aria-label="Clear search"
+          onClick={clearSearch}
+          className="text-muted-foreground hover:text-foreground absolute top-1/2 right-1.5 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md"
+        >
+          <X className="h-3.5 w-3.5" aria-hidden />
+        </button>
+      ) : null}
       {showDropdown ? (
         <div className="absolute top-full right-0 left-0 z-20 mt-1 max-h-64 overflow-auto rounded-lg border bg-white shadow-md">
           {loading ? (
@@ -167,10 +233,7 @@ export function AdminSearchAutocomplete({
               <button
                 key={`${s}-${i}`}
                 type="button"
-                onClick={() => {
-                  setValue(s)
-                  setOpen(false)
-                }}
+                onClick={() => selectSuggestion(s)}
                 className={`hover:bg-muted flex w-full items-center px-3 py-2 text-left text-xs ${i === highlighted ? "bg-muted" : ""}`}
               >
                 <span className="truncate">{highlight(s, query)}</span>

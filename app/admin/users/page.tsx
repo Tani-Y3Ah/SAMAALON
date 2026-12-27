@@ -2,9 +2,9 @@ import { prisma } from "@/lib/prisma"
 import { revalidatePath } from "next/cache"
 import { requireAdmin } from "@/lib/adminAuth"
 import { searchParamsSchema } from "@/lib/validations/search"
-import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Ban, Flag, Search, ShieldCheck, Star, UserRound } from "lucide-react"
+import { AdminSearchAutocomplete } from "@/components/admin/AdminSearchAutocomplete"
+import { Ban, Flag, ShieldCheck, Star, UserRound } from "lucide-react"
 
 async function blockReviewer(formData: FormData) {
   "use server"
@@ -175,24 +175,13 @@ export default async function AdminUsersPage({
           method="GET"
           className="mt-4 grid gap-2 sm:flex sm:flex-wrap sm:items-center"
         >
-          <Input
+          <AdminSearchAutocomplete
+            key={q ?? ""}
             name="q"
             defaultValue={q ?? ""}
             placeholder="Search name or email..."
-            className="w-full bg-white sm:w-auto sm:max-w-sm sm:flex-1"
+            entity="users"
           />
-          <Button type="submit" variant="outline" className="w-full sm:w-auto">
-            <Search className="h-3.5 w-3.5" aria-hidden />
-            Search
-          </Button>
-          {q ? (
-            <a
-              href="/admin/users"
-              className="hover:bg-muted inline-flex h-8 w-full items-center justify-center rounded-md border px-2.5 text-xs sm:w-auto"
-            >
-              Clear
-            </a>
-          ) : null}
         </form>
       </div>
 
