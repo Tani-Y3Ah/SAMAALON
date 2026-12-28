@@ -54,7 +54,7 @@
     "@vitest/coverage-v8": "^5.0.1",
     "eslint": "^9",
     "eslint-config-next": "16.5.0",
-    "jsdom": "^30.0.1",
+    "jsdom": "^31.3.0",
     "prettier": "^3.9.9",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "prisma": "^7.9.1",
