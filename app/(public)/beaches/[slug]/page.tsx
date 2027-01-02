@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { prisma } from "@/lib/prisma"
@@ -11,8 +12,54 @@ import { RatingSummary } from "@/components/reviews/RatingSummary"
 import { TravelerPhotos } from "@/components/reviews/TravelerPhotos"
 import { AccommodationCard } from "@/components/accommodations/AccommodationCard"
 import { PhotoGallery } from "@/components/ui/PhotoGallery"
-import { Clock, Leaf, MapPin, Phone } from "lucide-react"
+import { Leaf, MapPin } from "lucide-react"
 import { StarDots } from "@/components/ui/StarDots"
+
+function renderInlineBold(line: string): ReactNode[] {
+  return line
+    .split("**")
+    .map((part, index) =>
+      index % 2 === 1 ? <strong key={index}>{part}</strong> : part
+    )
+}
+
+function BeachDescription({ text }: { text: string }) {
+  const blocks: ReactNode[] = []
+  let listItems: string[] = []
+
+  const flushList = () => {
+    if (listItems.length === 0) return
+    blocks.push(
+      <ul key={`list-${blocks.length}`} className="list-disc space-y-1 pl-5">
+        {listItems.map((item, index) => (
+          <li key={index}>{renderInlineBold(item)}</li>
+        ))}
+      </ul>
+    )
+    listItems = []
+  }
+
+  for (const line of text.split(/\r?\n/)) {
+    const trimmed = line.trim()
+    if (trimmed.startsWith("- ")) {
+      listItems.push(trimmed.slice(2))
+    } else {
+      flushList()
+      if (trimmed) {
+        blocks.push(
+          <p key={`p-${blocks.length}`}>{renderInlineBold(trimmed)}</p>
+        )
+      }
+    }
+  }
+  flushList()
+
+  return (
+    <div className="mt-4 space-y-3 text-sm leading-relaxed text-[#5A6B68] sm:text-base">
+      {blocks}
+    </div>
+  )
+}
 
 export default async function BeachDetailPage({
   params,
@@ -126,9 +173,7 @@ export default async function BeachDetailPage({
               <h2 className="font-serif text-2xl font-bold text-[#1C2A28]">
                 About {beach.name}
               </h2>
-              <p className="mt-4 text-sm leading-relaxed text-[#5A6B68] sm:text-base">
-                {beach.description}
-              </p>
+              <BeachDescription text={beach.description} />
             </div>
 
             {/* Amenities Grid */}
@@ -176,8 +221,7 @@ export default async function BeachDetailPage({
                   <span className="block text-[10px] font-semibold tracking-wider text-[#5A6B68] uppercase">
                     Opening Hours
                   </span>
-                  <span className="mt-0.5 inline-flex items-center gap-1.5 font-bold text-[#1C2A28]">
-                    <Clock className="h-3.5 w-3.5 text-[#5A6B68]" aria-hidden />
+                  <span className="mt-0.5 block font-bold text-[#1C2A28]">
                     {beach.openingHours}
                   </span>
                 </div>
@@ -188,8 +232,7 @@ export default async function BeachDetailPage({
                   <span className="block text-[10px] font-semibold tracking-wider text-[#5A6B68] uppercase">
                     Contact Details
                   </span>
-                  <span className="mt-0.5 inline-flex items-center gap-1.5 font-bold text-[#1C2A28]">
-                    <Phone className="h-3.5 w-3.5 text-[#5A6B68]" aria-hidden />
+                  <span className="mt-0.5 block font-bold text-[#1C2A28]">
                     {beach.contactInfo}
                   </span>
                 </div>
