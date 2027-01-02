@@ -1,4 +1,5 @@
 # SAMAALON
+<img width="1900" height="1078" alt="image" src="https://github.com/user-attachments/assets/43a72db4-7d92-4b1c-b79a-d15875333b98" />
 
 > **Minimalist Samal Island travel and accommodation discovery platform** — discover beaches, accommodations, room types, amenities, maps, blogs, ratings, and reviews. Browsing is open to everyone; signing in with Google unlocks favorites, reviews, and profile, and accommodation booking links open Facebook. There are no in-site reservations or payments.
 
