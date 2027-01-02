@@ -16,11 +16,24 @@ import { Leaf, MapPin } from "lucide-react"
 import { StarDots } from "@/components/ui/StarDots"
 
 function renderInlineBold(line: string): ReactNode[] {
-  return line
-    .split("**")
-    .map((part, index) =>
-      index % 2 === 1 ? <strong key={index}>{part}</strong> : part
+  const parts: ReactNode[] = []
+  let cursor = 0
+
+  while (cursor < line.length) {
+    const open = line.indexOf("**", cursor)
+    const close = open === -1 ? -1 : line.indexOf("**", open + 2)
+    if (close === -1) {
+      parts.push(line.slice(cursor))
+      break
+    }
+    if (open > cursor) parts.push(line.slice(cursor, open))
+    parts.push(
+      <strong key={parts.length}>{line.slice(open + 2, close)}</strong>
     )
+    cursor = close + 2
+  }
+
+  return parts
 }
 
 function BeachDescription({ text }: { text: string }) {
