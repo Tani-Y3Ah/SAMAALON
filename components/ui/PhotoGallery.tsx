@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import { Images } from "lucide-react"
 import { SafeImage } from "@/components/ui/SafeImage"
 import { Lightbox } from "@/components/ui/Lightbox"
 
@@ -70,10 +69,6 @@ export function PhotoGallery({
             alt={alt}
             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
-          <span className="pointer-events-none absolute right-3 bottom-3 flex items-center gap-1.5 rounded-full bg-black/70 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-sm">
-            <Images className="h-3.5 w-3.5" aria-hidden="true" />
-            {count} photos
-          </span>
         </button>
 
         {side.length === 1 ? (
@@ -100,7 +95,7 @@ export function PhotoGallery({
                   type="button"
                   onClick={() => setOpenIndex(i)}
                   aria-label={`Open photo ${i + 1} of ${count}`}
-                  className="group h-36 w-full overflow-hidden rounded-2xl bg-slate-100 md:h-full"
+                  className="group relative h-36 w-full overflow-hidden rounded-2xl bg-slate-100 md:h-full"
                 >
                   <SafeImage
                     key={src}
@@ -108,6 +103,14 @@ export function PhotoGallery({
                     alt={`${alt} photo ${i + 1}`}
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
+                  {count > 3 && idx === side.length - 1 && (
+                    <span
+                      className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/50 text-3xl font-bold text-white"
+                      aria-hidden="true"
+                    >
+                      +{count}
+                    </span>
+                  )}
                 </button>
               )
             })}
